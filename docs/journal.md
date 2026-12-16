@@ -28,6 +28,14 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
    - partage en lecture ou modification ;
    - suivi des modifications avec notification et surlignage.
 
+7. **Tests de bout en bout sur l'émulateur**, contre un faux serveur Nextcloud :
+   - Le cluster de dev était indisponible (voir plus bas). Un petit serveur Python en mémoire (`fakenc.py`, hors dépôt) imite CalDAV, WebDAV, OCS (partages, comptes) et le réglage de dossier de Notes, avec un jeu de données réaliste.
+   - Tâches : vue Aujourd'hui (date du jour + échéances avec compte à rebours, rien de futur ni de non daté), saisie rapide « Appeler Paul avant vendredi !! #famille » (échéance, priorité, étiquette), achèvement avec annulation.
+   - Agenda : vues mois, semaine et planning, barres d'approche des échéances, chevauchements, détail et édition d'un événement, modification d'une seule occurrence d'une série (`RECURRENCE-ID` + `SEQUENCE` vérifiés côté serveur), ouverture d'une tâche dans Tâches.
+   - Notes : onglets d'étiquettes, aperçu, cases cochées envoyées au serveur, partage avec un compte, modification par « l'autre appareil » (PUT direct) surlignée note ouverte, notification en arrière-plan avec le suivi en direct, tap sur la notification.
+   - Les APK de release (R8) se lancent sans plantage.
+   - Corrigé pendant ces tests : bouton « Nouvelle tâche » de l'agenda, Entrée de la saisie rapide, dates en minuscules, aperçus des notes sans syntaxe Markdown, titre en double, et surtout le suivi des notes (problème ci-dessous).
+
 ## Décisions
 
 - **Un dépôt par appli + une bibliothèque commune** en build composite (`includeBuild`) : pas de publication de paquet à gérer, un seul catalogue de versions.
@@ -59,3 +67,9 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
   - Rien n'a été modifié sur l'infrastructure.
 - **Le certificat TLS du cluster de dev est celui par défaut de Traefik** : tests faits par `kubectl port-forward` sur `http://localhost:8080`, avec `adb reverse` pour l'émulateur.
 - **Mots de passe d'appli créés par `occ user:auth-tokens:add`** : leur sortie n'est pas au format attendu par un `grep` naïf. On récupère la valeur sans jamais l'afficher, et on la garde en mode 600 dans le dossier temporaire de la session.
+- **Éviction en boucle du cluster de dev, cause réelle** : la pression disque revenait sans cesse. Le kubelet supprime les images pour libérer de la place, la pression se lève, il re-télécharge environ 19 Go d'images, et la pression revient.
+  - C'est l'outillage Android (environ 7,7 Go, dont 5,3 Go pour l'émulateur et son image) qui faisait passer le disque sous le seuil une fois toutes les images présentes.
+  - Remède : suppression de l'émulateur, de son image et de l'AVD, ainsi que des dossiers de build, une fois les tests finis. `adb` et le SDK de build restent pour installer et reconstruire.
+  - Le disque repasse à 17,5 % libre. Après le re-téléchargement des images, il doit rester vers 8 %, au-dessus du seuil d'éviction de 5 %.
+- **Suivi des notes : la notification n'arrivait pas** quand on quittait l'appli avec la note ouverte. La relecture de la note ouverte (sans notification) continuait en arrière-plan et absorbait le changement avant le suivi. Elle tourne maintenant seulement au premier plan. Quitter l'écran vaut visite, et la note affichée ne déclenche pas de notification.
+- **Une case cochée comptait comme « 1 retirée »** dans la notification : une ligne modifiée apparaît dans le diff comme retirée puis ajoutée. Seuls les vrais retraits sont comptés.
