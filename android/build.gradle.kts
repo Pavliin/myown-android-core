@@ -1,4 +1,4 @@
-// Briques Android communes aux trois applis : connexion Nextcloud, compte chiffré, thème, composants.
+// Briques Android communes aux applis : connexion Nextcloud, compte chiffré, thème, composants.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)

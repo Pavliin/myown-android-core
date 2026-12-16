@@ -1,12 +1,12 @@
 # myown-android-core
 
-Bibliothèque commune des trois applis Android MyOwn : **Agenda**, **Tâches** et **Notes**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`) et se branche directement sur Nextcloud, sans serveur intermédiaire.
+Bibliothèque commune des applis Android MyOwn : **Agenda**, **Tâches**, **Notes** et **Contacts**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`, `myown-contacts`) et se branche directement sur Nextcloud, sans serveur intermédiaire.
 
 ## Contenu
 
 | Module | Rôle |
 |---|---|
-| `dav` (JVM pur, testable sans Android) | iCalendar (analyse et écriture sans perte, dépliage des lignes), récurrences RRULE/RDATE/EXDATE, fusion à trois au niveau des propriétés iCalendar, client WebDAV/CalDAV (synchro `sync-collection` + `calendar-multiget`, ETag), Login Flow v2, API OCS (partages, recherche de comptes, réglages Notes), fichiers WebDAV, fusion de texte ligne à ligne, en-tête YAML des notes, saisie rapide en français (« demain 14h », « avant vendredi », « chaque lundi »), description d'une récurrence en français |
+| `dav` (JVM pur, testable sans Android) | iCalendar (analyse et écriture sans perte, dépliage des lignes), récurrences RRULE/RDATE/EXDATE, fusion à trois au niveau des propriétés iCalendar, client WebDAV/CalDAV/CardDAV (synchro `sync-collection` + `calendar-multiget` / `addressbook-multiget`, ETag), vCard 3.0/4.0 (lecture et écriture sans perte : seules les valeurs modifiées sont réécrites), Login Flow v2, API OCS (partages, recherche de comptes, réglages Notes), fichiers WebDAV, fusion de texte ligne à ligne, en-tête YAML des notes, saisie rapide en français (« demain 14h », « avant vendredi », « chaque lundi »), description d'une récurrence en français |
 | `android` (bibliothèque Android) | Connexion (Login Flow dans un onglet personnalisé, ou mot de passe d'appli), mot de passe d'appli chiffré par le Keystore, thème Material 3 (sombre par défaut, couleurs du téléphone), composants communs (réglages, sélecteurs de date, d'heure et de récurrence), dates en français, rappels locaux (AlarmManager, reprogrammés au démarrage) |
 
 ## Utilisation dans une appli (build composite)
@@ -26,7 +26,7 @@ includeBuild("../myown-android-core")
 dependencies { implementation("app.myown.core:android:0.1.0") }
 ```
 
-Le catalogue de versions est partagé : une montée de version de Compose, Room, etc. se fait à un seul endroit pour les trois applis.
+Le catalogue de versions est partagé : une montée de version de Compose, Room, etc. se fait à un seul endroit pour toutes les applis.
 
 ## Construire et tester
 

@@ -36,6 +36,13 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
    - Les APK de release (R8) se lancent sans plantage.
    - Corrigé pendant ces tests : bouton « Nouvelle tâche » de l'agenda, Entrée de la saisie rapide, dates en minuscules, aperçus des notes sans syntaxe Markdown, titre en double, et surtout le suivi des notes (problème ci-dessous).
 
+8. **Contacts** (`myown-contacts`, 16 décembre) : synchro des carnets CardDAV avec le carnet d'adresses du téléphone, demandée en cours de journée.
+   - Pas d'appli de contacts de plus : les contacts doivent servir aux appels, SMS et messageries, donc vivre dans le carnet Android. Mécanisme standard d'Android (compte + adaptateur de synchro), comme DAVx⁵.
+   - Bibliothèque : client CardDAV (même synchro que CalDAV) et vCard 3.0/4.0 sans perte (une valeur inchangée réutilise sa ligne d'origine, libellés `itemN.X-ABLABEL` compris), fusion à trois champ par champ. 11 tests unitaires et un test d'intégration contre le Nextcloud 35 de dev.
+   - Testé sur l'émulateur contre le Nextcloud de dev (`kubectl port-forward` + `adb reverse`), compte `test-android` : premier import, modification sur le téléphone (rien de perdu côté serveur : catégories, profil Mastodon, libellé, photo, nom affiché), modification sur le serveur, conflit des deux côtés (fusionné), suppression et création dans chaque sens, carnet décoché puis recoché, déconnexion (compte et fiches retirés du téléphone, serveur intact).
+   - Corrigé pendant ces tests : indicateur « Synchronisation… » bloqué, fiches en lecture seule dans Google Contacts, nom affiché recomposé par Android, conflit qui écrasait les champs modifiés sur le serveur (problèmes ci-dessous).
+   - Écran de connexion commun : il explique désormais les étapes des pages Nextcloud (« Log in », bouton du SSO plutôt que le formulaire, « Grant access »), qui ont dérouté à la première connexion en production.
+
 ## Décisions
 
 - **Un dépôt par appli + une bibliothèque commune** en build composite (`includeBuild`) : pas de publication de paquet à gérer, un seul catalogue de versions.
@@ -52,6 +59,7 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
   - toutes les 15 min en arrière-plan (WorkManager) ;
   - ou toutes les 20 s même écran éteint avec le « suivi en direct », un service de premier plan arrêté automatiquement au bout de 3 h.
   - Les lignes changées depuis la dernière visite sont surlignées. Une modification concurrente est fusionnée ligne à ligne au lieu d'écraser.
+- **Contacts : synchro vers le carnet du téléphone plutôt qu'une appli de contacts** (voir l'étape 8). Les carnets générés par Nextcloud (« Accounts », « Recently contacted ») sont proposés mais décochés ; un carnet en lecture seule ne peut pas être modifié depuis le téléphone (la version du serveur revient).
 - **Signature des APK de release avec la clé de débogage**, en attendant une décision sur une vraie clé de publication (à créer et à sauvegarder par l'utilisateur).
 
 ## Problèmes rencontrés
@@ -73,3 +81,10 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
   - Le disque repasse à 17,5 % libre. Après le re-téléchargement des images, il doit rester vers 8 %, au-dessus du seuil d'éviction de 5 %.
 - **Suivi des notes : la notification n'arrivait pas** quand on quittait l'appli avec la note ouverte. La relecture de la note ouverte (sans notification) continuait en arrière-plan et absorbait le changement avant le suivi. Elle tourne maintenant seulement au premier plan. Quitter l'écran vaut visite, et la note affichée ne déclenche pas de notification.
 - **Une case cochée comptait comme « 1 retirée »** dans la notification : une ligne modifiée apparaît dans le diff comme retirée puis ajoutée. Seuls les vrais retraits sont comptés.
+- **Contacts : indicateur « Synchronisation… » bloqué**. `ContentResolver.isSyncPending` reste vrai tant qu'une synchro périodique est planifiée (synchro par JobScheduler). Seul `isSyncActive` est suivi.
+- **Contacts en lecture seule dans Google Contacts** (« View-only ») : sans schéma d'édition, Android traite le compte d'une appli tierce en lecture seule. Ajout de `res/xml/contacts.xml` (`EditSchema` avec les champs que la synchro sait écrire), déclaré sur le service de synchro (`android.provider.CONTACTS_STRUCTURE`).
+- **Nom affiché recomposé par Android** : « Dr Claire Martin » au lieu du FN « Claire Martin ». Sans précaution, la première modification sur le téléphone aurait changé le FN. Si les parties du nom n'ont pas changé, le FN d'origine est gardé.
+- **Conflit de contact : les champs du téléphone écrasaient tous ceux du serveur**. Repéré en préparant le test, avant tout dégât : une note modifiée sur le web aurait été remplacée par l'ancienne. Remplacé par une fusion à trois (dernière version synchronisée, téléphone, serveur) champ par champ, et par ajouts/retraits pour les listes.
+- **Compte de test sans carnet** : Nextcloud ne crée le carnet « Contacts » qu'à la première visite du web. L'appli le crée s'il n'existe aucun carnet modifiable.
+- **Outil `content` d'adb** : une valeur contenant « : » (nom de compte `user@hôte:port`) n'est pas acceptée dans `--bind` ; on passe le compte en paramètre de l'URI.
+- **Disque** : l'émulateur a pu être réinstallé une fois l'ancien cluster `myown-dev` supprimé (76 Go libres) ; avec le cluster `myown-dev2` actif, il reste environ 69 Go.

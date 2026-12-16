@@ -1,4 +1,4 @@
-# Catalogue de versions partagé par les quatre dépôts (core + 3 applis).
+# Catalogue de versions partagé par tous les dépôts (core + applis).
 # Les applis le lisent via ../myown-android-core/gradle/libs.versions.toml.
 [versions]
 agp = "8.7.3"
