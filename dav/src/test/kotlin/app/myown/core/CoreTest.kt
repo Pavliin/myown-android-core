@@ -218,3 +218,48 @@ class MultistatusTest {
         assertEquals("http://sabre.io/ns/sync/42", ms.syncToken)
     }
 }
+
+class QuickAddTest {
+    private val today = LocalDate.of(2026, 12, 16) // mercredi
+
+    @Test fun dateAndTime() {
+        val r = app.myown.core.text.QuickAdd.parse("appeler Paul demain 14h30", today)
+        assertEquals("Appeler Paul", r.title)
+        assertEquals(LocalDate.of(2026, 12, 17), r.date)
+        assertEquals(java.time.LocalTime.of(14, 30), r.time)
+        assertEquals(app.myown.core.text.QuickAdd.Kind.DATE, r.kind)
+    }
+
+    @Test fun deadlineWithPriorityAndTag() {
+        val r = app.myown.core.text.QuickAdd.parse("Rapport avant vendredi !! #boulot", today)
+        assertEquals("Rapport", r.title)
+        assertEquals(LocalDate.of(2026, 12, 18), r.date)
+        assertEquals(app.myown.core.text.QuickAdd.Kind.DEADLINE, r.kind)
+        assertEquals(5, r.priority)
+        assertEquals(listOf("boulot"), r.tags)
+    }
+
+    @Test fun recurrence() {
+        val r = app.myown.core.text.QuickAdd.parse("Sortir les poubelles chaque lundi", today)
+        assertEquals("Sortir les poubelles", r.title)
+        assertEquals(LocalDate.of(2026, 12, 21), r.date)
+        assertEquals("FREQ=WEEKLY;BYDAY=MO", r.rrule!!.format())
+    }
+
+    @Test fun explicitDates() {
+        assertEquals(LocalDate.of(2026, 12, 24), app.myown.core.text.QuickAdd.parse("Cadeaux le 24 décembre", today).date)
+        assertEquals(LocalDate.of(2027, 1, 5), app.myown.core.text.QuickAdd.parse("Impôts d'ici 5/1", today).date)
+        assertEquals("Lait", app.myown.core.text.QuickAdd.parse("lait", today).title)
+    }
+}
+
+class ICalMergeTest {
+    @Test fun propertyLevelMerge() {
+        val base = "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:1\r\nSUMMARY:A\r\nSTATUS:NEEDS-ACTION\r\nEND:VTODO\r\nEND:VCALENDAR\r\n"
+        val local = base.replace("SUMMARY:A", "SUMMARY:B")
+        val remote = base.replace("STATUS:NEEDS-ACTION", "STATUS:COMPLETED")
+        val m = ICalParser.parse(app.myown.core.ical.ICalMerge.merge(base, local, remote)).master("VTODO")!!
+        assertEquals("B", m.summary)
+        assertEquals("COMPLETED", m.value("STATUS"))
+    }
+}
