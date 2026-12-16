@@ -44,6 +44,9 @@ class DavResponse(val href: String, val status: Int?, val props: Map<String, Ele
 
 class Multistatus(val responses: List<DavResponse>, val syncToken: String?)
 
+/** En-tête Nextcloud qui fait apparaître les abonnements comme des agendas (voir [DavClient]). */
+const val WEBCAL_CACHING = "X-NC-CalDAV-Webcal-Caching"
+
 /**
  * Petit client WebDAV au-dessus d'OkHttp. Toutes les écritures prennent un ETag (`If-Match`) ou
  * exigent l'absence (`If-None-Match: *`) : on n'écrase jamais une modification faite ailleurs.
@@ -53,10 +56,15 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
 
     val http: OkHttpClient = (client ?: defaultClient).newBuilder()
         .addInterceptor { chain ->
+            val req = chain.request()
             chain.proceed(
-                chain.request().newBuilder()
+                req.newBuilder()
                     .header("Authorization", okhttp3.Credentials.basic(account.loginName, account.appPassword, Charsets.UTF_8))
                     .header("User-Agent", ua)
+                    // Nextcloud ne montre ses abonnements (« Nouvel abonnement depuis un lien ») comme
+                    // des agendas, en lecture seule et synchronisables, qu'aux clients qui le demandent.
+                    // Sans effet hors CalDAV. Une requête peut l'écarter en envoyant « Off ».
+                    .header(WEBCAL_CACHING, req.header(WEBCAL_CACHING) ?: "On")
                     .build(),
             )
         }
@@ -64,8 +72,8 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
 
     fun resolve(href: String): HttpUrl = account.base.resolve(href) ?: throw IOException("URL invalide : $href")
 
-    suspend fun propfind(url: HttpUrl, depth: Int, body: String): Multistatus =
-        multistatus(request(url, "PROPFIND", body, depth))
+    suspend fun propfind(url: HttpUrl, depth: Int, body: String, headers: Map<String, String> = emptyMap()): Multistatus =
+        multistatus(request(url, "PROPFIND", body, depth, headers))
 
     suspend fun report(url: HttpUrl, depth: Int, body: String): Multistatus =
         multistatus(request(url, "REPORT", body, depth))
@@ -106,10 +114,11 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
         }
     }
 
-    suspend fun request(url: HttpUrl, method: String, body: String, depth: Int): String = withContext(Dispatchers.IO) {
+    suspend fun request(url: HttpUrl, method: String, body: String, depth: Int, headers: Map<String, String> = emptyMap()): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url)
             .method(method, body.toRequestBody(XML))
             .header("Depth", if (depth < 0) "infinity" else depth.toString())
+            .apply { headers.forEach { (k, v) -> header(k, v) } }
             .build()
         http.newCall(req).execute().use { r ->
             check(r)

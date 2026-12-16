@@ -61,6 +61,12 @@ class IntegrationTest {
 
         val delta = cal.sync(listUrl, first.newToken)
         assertEquals(1, delta.changed.size)
+        // Synchro par ETags (abonnements) : tout au départ, rien ensuite, la suppression à la fin.
+        val byEtags = cal.syncByEtags(listUrl, emptyMap())
+        assertEquals(1, byEtags.changed.size)
+        val known = mapOf(cal.dav.resolve(byEtags.changed[0].href).toString() to byEtags.changed[0].etag)
+        assertEquals(0, cal.syncByEtags(listUrl, known).changed.size)
+        assertEquals(1, cal.syncByEtags(listUrl, known + ("${listUrl}absent.ics" to "\"x\"")).deletedHrefs.size)
         val got = ICalParser.parse(delta.changed[0].data!!).master("VTODO")!!
         assertEquals("Tâche d'intégration", got.summary)
 
@@ -124,5 +130,28 @@ class IntegrationTest {
         assertEquals(null, card.get(href))
         val after = card.sync(book.url, delta.newToken)
         assertTrue(after.deletedHrefs.any { it.endsWith(c.uid + ".vcf") })
+    }
+    /** Un abonnement (« Nouvel abonnement depuis un lien ») doit apparaître en agenda en lecture seule. */
+    @Test fun subscriptionListedReadOnly() = runBlocking {
+        val cal = CalDavClient(dav())
+        val url = cal.calendarHome().resolve("myown-sub-${System.currentTimeMillis()}/")!!
+        cal.dav.mkcol(url, "MKCOL", """<?xml version="1.0"?>
+<d:mkcol xmlns:d="DAV:" xmlns:cs="http://calendarserver.org/ns/"><d:set><d:prop>
+  <d:resourcetype><d:collection/><cs:subscribed/></d:resourcetype>
+  <d:displayname>Abonnement de test</d:displayname>
+  <cs:source><d:href>http://localhost/inexistant.ics</d:href></cs:source>
+</d:prop></d:set></d:mkcol>""")
+        try {
+            val info = cal.listCalendars().first { it.url == url.toString() }
+            assertEquals("Abonnement de test", info.displayName)
+            assertTrue(info.isSubscription)
+            assertTrue(info.supportsEvents)
+            assertTrue(!info.supportsTodos)
+            assertTrue(!info.writable)
+            assertTrue(cal.listCalendars().filter { it.writable }.none { it.isSubscription })
+            assertEquals(0, cal.sync(info.url, null).changed.size)
+        } finally {
+            cal.dav.delete(url, null)
+        }
     }
 }

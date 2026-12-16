@@ -15,6 +15,8 @@ data class CalendarInfo(
     val order: Int?,
     val ownerDisplayName: String?,
     val isShared: Boolean,
+    /** Abonnement à un lien (« Nouvel abonnement depuis un lien ») : en lecture seule, rafraîchi par Nextcloud. */
+    val isSubscription: Boolean = false,
 )
 
 class CalendarObject(val href: String, val etag: String?, val data: String?)
@@ -45,6 +47,10 @@ class CalDavClient(val dav: DavClient) {
     suspend fun listCalendars(): List<CalendarInfo> {
         val home = calendarHome()
         val ms = dav.propfind(home, 1, PROPFIND_CALENDARS)
+        // Sans l'en-tête, les abonnements gardent leur vrai type : c'est ainsi qu'on les reconnaît.
+        val subscriptions = dav.propfind(home, 1, PROPFIND_TYPE, mapOf(WEBCAL_CACHING to "Off")).responses
+            .filter { it.prop(Ns.DAV, "resourcetype")?.childElements(Ns.CS, "subscribed")?.isNotEmpty() == true }
+            .map { dav.resolve(it.href).toString() }.toSet()
         return ms.responses.mapNotNull { r ->
             val rt = r.prop(Ns.DAV, "resourcetype") ?: return@mapNotNull null
             if (rt.childElements(Ns.CALDAV, "calendar").isEmpty()) return@mapNotNull null
@@ -55,18 +61,21 @@ class CalDavClient(val dav: DavClient) {
             val writable = privileges.isEmpty() || privileges.any { it == "write" || it == "write-content" || it == "all" }
             val owner = r.text(Ns.NC, "owner-displayname")
             val shared = r.has(Ns.OC, "owner-principal") && r.text(Ns.OC, "owner-principal")?.endsWith("/${dav.account.loginName}") == false
+            val url = dav.resolve(r.href).toString()
             CalendarInfo(
-                url = dav.resolve(r.href).toString(),
+                url = url,
                 displayName = r.text(Ns.DAV, "displayname") ?: r.href.trimEnd('/').substringAfterLast('/'),
                 color = r.text(Ns.APPLE, "calendar-color")?.let(::normalizeColor),
                 supportsEvents = comps == null || "VEVENT" in comps,
-                supportsTodos = comps == null || "VTODO" in comps,
+                // Nextcloud annonce VTODO sur tout abonnement, même un flux d'événements.
+                supportsTodos = (comps == null || "VTODO" in comps) && url !in subscriptions,
                 ctag = r.text(Ns.CS, "getctag"),
                 syncToken = r.text(Ns.DAV, "sync-token"),
                 writable = writable,
                 order = r.text(Ns.APPLE, "calendar-order")?.toIntOrNull(),
                 ownerDisplayName = owner,
                 isShared = shared,
+                isSubscription = url in subscriptions,
             )
         }.filter { !it.url.endsWith("/inbox/") && !it.url.endsWith("/outbox/") && !it.url.contains("/trashbin") }
     }
@@ -89,6 +98,21 @@ class CalDavClient(val dav: DavClient) {
         val changed = ms.responses.filter { it.status != 404 && it.href.endsWith(".ics") }
         val objects = multiget(calendarUrl, changed.map { it.href })
         return SyncResult(objects, deleted, ms.syncToken, token == null)
+    }
+
+    /**
+     * Synchro par comparaison des ETags, pour les abonnements : Nextcloud y répond à
+     * `sync-collection` par une liste vide. [known] : ETag connu de chaque objet, par URL absolue.
+     * Le résultat ne porte pas de jeton.
+     */
+    suspend fun syncByEtags(calendarUrl: String, known: Map<String, String?>): SyncResult {
+        val url = dav.resolve(calendarUrl)
+        val remote = dav.propfind(url, 1, PROPFIND_ETAGS).responses
+            .filter { it.status != 404 && it.href.endsWith(".ics") }
+            .associate { dav.resolve(it.href).toString() to (it.text(Ns.DAV, "getetag") to it.href) }
+        val changed = remote.filter { (abs, v) -> abs !in known || known[abs] != v.first }.map { it.value.second }
+        val deleted = known.keys.filter { it !in remote }
+        return SyncResult(multiget(calendarUrl, changed), deleted, null, false)
     }
 
     suspend fun multiget(calendarUrl: String, hrefs: List<String>): List<CalendarObject> {
@@ -139,6 +163,12 @@ class CalDavClient(val dav: DavClient) {
 
         private const val PROPFIND_PRINCIPAL = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"""
         private const val PROPFIND_HOME = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-home-set/></d:prop></d:propfind>"""
+        private const val PROPFIND_ETAGS = """<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>"""
+
+        private const val PROPFIND_TYPE = """<?xml version="1.0" encoding="utf-8"?>
+<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"""
+
         private const val PROPFIND_CALENDARS = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:cs="http://calendarserver.org/ns/" xmlns:a="http://apple.com/ns/ical/" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
  <d:prop>
