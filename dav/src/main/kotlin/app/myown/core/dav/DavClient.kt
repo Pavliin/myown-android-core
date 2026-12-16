@@ -28,6 +28,7 @@ data class NcAccount(val serverUrl: String, val loginName: String, val appPasswo
 object Ns {
     const val DAV = "DAV:"
     const val CALDAV = "urn:ietf:params:xml:ns:caldav"
+    const val CARDDAV = "urn:ietf:params:xml:ns:carddav"
     const val CS = "http://calendarserver.org/ns/"
     const val APPLE = "http://apple.com/ns/ical/"
     const val OC = "http://owncloud.org/ns"

@@ -1,6 +1,11 @@
 package app.myown.core
 
 import app.myown.core.dav.CalDavClient
+import app.myown.core.dav.CardDavClient
+import app.myown.core.vcard.Contact
+import app.myown.core.vcard.Name
+import app.myown.core.vcard.Typed
+import app.myown.core.vcard.VCard
 import app.myown.core.dav.DavClient
 import app.myown.core.dav.DavException
 import app.myown.core.dav.NcAccount
@@ -94,5 +99,30 @@ class IntegrationTest {
             ocs.deleteShare(share.id)
         }
         files.delete(path, null)
+    }
+
+    @Test fun cardDavRoundTrip() = runBlocking {
+        val card = CardDavClient(dav())
+        val book = card.listAddressBooks().firstOrNull { it.writable && !it.isSystem }
+            ?: card.createAddressBook("contacts", "Contacts").let { url -> card.listAddressBooks().first { it.url == url } }
+        assertTrue(card.listAddressBooks().filter { it.isSystem }.none { it.writable })
+        val first = card.sync(book.url, null)
+
+        val c = Contact(name = Name(given = "Test", family = "MyOwn"), phones = listOf(Typed("+33600000000", Typed.CELL)))
+        val href = book.url.trimEnd('/') + "/" + c.uid + ".vcf"
+        val etag = card.put(href, VCard.write(c, null), null)
+
+        val delta = card.sync(book.url, first.newToken)
+        val got = delta.changed.single { it.href.endsWith(c.uid + ".vcf") }
+        assertEquals(c.copy(formattedName = "Test MyOwn"), VCard.read(got.data!!))
+
+        // Mise à jour avec l'ETag courant, puis refus d'un ETag périmé.
+        val etag2 = card.put(href, VCard.write(c.copy(note = "modifié"), got.data), etag ?: got.etag)
+        try { card.put(href, VCard.write(c, got.data), "\"perime\""); fail("412 attendu") } catch (e: DavException) { assertEquals(412, e.code) }
+
+        card.delete(href, etag2)
+        assertEquals(null, card.get(href))
+        val after = card.sync(book.url, delta.newToken)
+        assertTrue(after.deletedHrefs.any { it.endsWith(c.uid + ".vcf") })
     }
 }
