@@ -1,0 +1,179 @@
+package app.myown.core.dav
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.w3c.dom.Element
+import org.w3c.dom.Node
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import javax.xml.parsers.DocumentBuilderFactory
+
+/** Erreur HTTP d'une requête DAV. 412 = l'objet a changé sur le serveur (ETag), 401 = accès révoqué. */
+class DavException(val code: Int, message: String, val body: String? = null) : IOException("HTTP $code : $message")
+
+/** Identifiants Nextcloud : identifiant de connexion + mot de passe d'application. */
+data class NcAccount(val serverUrl: String, val loginName: String, val appPassword: String) {
+    val base: HttpUrl get() = serverUrl.trimEnd('/').toHttpUrl()
+}
+
+object Ns {
+    const val DAV = "DAV:"
+    const val CALDAV = "urn:ietf:params:xml:ns:caldav"
+    const val CS = "http://calendarserver.org/ns/"
+    const val APPLE = "http://apple.com/ns/ical/"
+    const val OC = "http://owncloud.org/ns"
+    const val NC = "http://nextcloud.org/ns"
+}
+
+/** Une réponse d'un multistatus : href + propriétés trouvées (statut 200) + statut global éventuel. */
+class DavResponse(val href: String, val status: Int?, val props: Map<String, Element>) {
+    fun prop(ns: String, local: String): Element? = props["$ns|$local"]
+    fun text(ns: String, local: String): String? = prop(ns, local)?.textContent?.trim()?.takeIf { it.isNotEmpty() }
+    fun has(ns: String, local: String) = props.containsKey("$ns|$local")
+}
+
+class Multistatus(val responses: List<DavResponse>, val syncToken: String?)
+
+/**
+ * Petit client WebDAV au-dessus d'OkHttp. Toutes les écritures prennent un ETag (`If-Match`) ou
+ * exigent l'absence (`If-None-Match: *`) : on n'écrase jamais une modification faite ailleurs.
+ */
+class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient? = null) {
+
+    val http: OkHttpClient = (client ?: defaultClient).newBuilder()
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("Authorization", okhttp3.Credentials.basic(account.loginName, account.appPassword, Charsets.UTF_8))
+                    .header("User-Agent", userAgent)
+                    .build(),
+            )
+        }
+        .build()
+
+    fun resolve(href: String): HttpUrl = account.base.resolve(href) ?: throw IOException("URL invalide : $href")
+
+    suspend fun propfind(url: HttpUrl, depth: Int, body: String): Multistatus =
+        multistatus(request(url, "PROPFIND", body, depth))
+
+    suspend fun report(url: HttpUrl, depth: Int, body: String): Multistatus =
+        multistatus(request(url, "REPORT", body, depth))
+
+    suspend fun get(url: HttpUrl): Pair<String, String?> = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
+            check(r)
+            r.body!!.string() to r.header("ETag")
+        }
+    }
+
+    /**
+     * PUT conditionnel. [ifMatch] = ETag connu (mise à jour), null = création (`If-None-Match: *`).
+     * Renvoie le nouvel ETag si le serveur le donne (Nextcloud le donne).
+     */
+    suspend fun put(url: HttpUrl, body: String, contentType: String, ifMatch: String?): String? = withContext(Dispatchers.IO) {
+        val b = Request.Builder().url(url).put(body.toRequestBody(contentType.toMediaType()))
+        if (ifMatch != null) b.header("If-Match", ifMatch) else b.header("If-None-Match", "*")
+        http.newCall(b.build()).execute().use { r -> check(r); r.header("ETag") }
+    }
+
+    suspend fun delete(url: HttpUrl, ifMatch: String?) = withContext(Dispatchers.IO) {
+        val b = Request.Builder().url(url).delete()
+        if (ifMatch != null) b.header("If-Match", ifMatch)
+        http.newCall(b.build()).execute().use { r -> if (r.code != 404) check(r) }
+    }
+
+    suspend fun move(from: HttpUrl, to: HttpUrl, overwrite: Boolean = false) = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(from).method("MOVE", null)
+            .header("Destination", to.toString()).header("Overwrite", if (overwrite) "T" else "F").build()
+        http.newCall(req).execute().use { check(it) }
+    }
+
+    suspend fun mkcol(url: HttpUrl, method: String = "MKCOL", body: String? = null) = withContext(Dispatchers.IO) {
+        val rb: RequestBody? = body?.toRequestBody(XML)
+        http.newCall(Request.Builder().url(url).method(method, rb).build()).execute().use { r ->
+            if (r.code != 405) check(r) // 405 = existe déjà
+        }
+    }
+
+    suspend fun request(url: HttpUrl, method: String, body: String, depth: Int): String = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url)
+            .method(method, body.toRequestBody(XML))
+            .header("Depth", if (depth < 0) "infinity" else depth.toString())
+            .build()
+        http.newCall(req).execute().use { r ->
+            check(r)
+            r.body!!.string()
+        }
+    }
+
+    private fun check(r: Response) {
+        if (!r.isSuccessful) {
+            val body = runCatching { r.body?.string() }.getOrNull()
+            throw DavException(r.code, r.message.ifEmpty { "erreur" }, body)
+        }
+    }
+
+    companion object {
+        val XML = "application/xml; charset=utf-8".toMediaType()
+        val defaultClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
+
+        fun multistatus(xml: String): Multistatus {
+            val doc = dbf.get().newDocumentBuilder().parse(xml.byteInputStream())
+            val root = doc.documentElement
+            val responses = root.childElements(Ns.DAV, "response").map { resp ->
+                val href = resp.childElements(Ns.DAV, "href").firstOrNull()?.textContent?.trim().orEmpty()
+                val status = resp.childElements(Ns.DAV, "status").firstOrNull()?.textContent?.let(::statusCode)
+                val props = mutableMapOf<String, Element>()
+                for (ps in resp.childElements(Ns.DAV, "propstat")) {
+                    val code = ps.childElements(Ns.DAV, "status").firstOrNull()?.textContent?.let(::statusCode) ?: 200
+                    if (code !in 200..299) continue
+                    ps.childElements(Ns.DAV, "prop").firstOrNull()?.let { p ->
+                        for (e in p.childElements()) props["${e.namespaceURI}|${e.localName}"] = e
+                    }
+                }
+                DavResponse(href, status, props)
+            }
+            val token = root.childElements(Ns.DAV, "sync-token").firstOrNull()?.textContent?.trim()
+            return Multistatus(responses, token)
+        }
+
+        private fun statusCode(s: String) = s.trim().split(' ').getOrNull(1)?.toIntOrNull()
+
+        private val dbf = ThreadLocal.withInitial {
+            DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = true
+                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            }
+        }
+    }
+}
+
+fun Element.childElements(ns: String? = null, local: String? = null): List<Element> {
+    val out = mutableListOf<Element>()
+    val nodes = childNodes
+    for (i in 0 until nodes.length) {
+        val n = nodes.item(i)
+        if (n.nodeType == Node.ELEMENT_NODE) {
+            val e = n as Element
+            if ((ns == null || e.namespaceURI == ns) && (local == null || e.localName == local)) out += e
+        }
+    }
+    return out
+}
+
+fun String.xmlEscape(): String = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
