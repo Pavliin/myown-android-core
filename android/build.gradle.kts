@@ -30,5 +30,6 @@ dependencies {
     api(libs.androidx.lifecycle.viewmodel.compose)
     api(libs.coroutines.android)
     implementation(libs.androidx.browser)
+    api(libs.work.runtime)
     debugApi(libs.compose.ui.tooling)
 }

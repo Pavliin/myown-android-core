@@ -47,6 +47,12 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
    - Nextcloud ne les présente comme des agendas qu'aux clients qui envoient l'en-tête `X-NC-CalDAV-Webcal-Caching: On` (lu dans `apps/dav/lib/CalDAV/WebcalCaching/Plugin.php`). Ils sont alors en lecture seule, avec une copie rafraîchie par Nextcloud lui-même. La bibliothèque envoie l'en-tête sur toutes ses requêtes ; il est sans effet hors CalDAV.
    - Testé contre le Nextcloud de dev avec un abonnement au lien public d'un autre agenda : l'abonnement apparaît, en lecture seule et sans boutons de modification, et une séance supprimée ou renommée à la source suit après le rafraîchissement de Nextcloud. Test d'intégration ajouté.
 
+10. **Synchro au premier plan** (16 décembre) : une tâche créée dans Tâches n'apparaissait dans l'Agenda qu'après avoir quitté et rouvert l'appli, malgré 20 minutes d'allers-retours.
+    - Cause reproduite sur l'émulateur : après un échec de synchro (coupure réseau, serveur injoignable), WorkManager la relance avec un délai qui double (30 s, 1 min, 2 min… jusqu'à 5 h). Les demandes suivantes (retour au premier plan, modification) étaient ajoutées *derrière* cette relance (`APPEND_OR_REPLACE`) et attendaient la fin du délai. Mesuré : tâche invisible 3 min 30 malgré 11 retours au premier plan.
+    - Correctif commun (`SyncNow` dans la bibliothèque, Agenda, Tâches et Notes) : une demande remplace la relance en attente (`REPLACE`). Vérifié : la synchro part dès le retour au premier plan, même pendant une panne.
+    - Tâches et Agenda se préviennent quand l'une envoie des tâches à Nextcloud (`SyncNudge` : diffusion adressée au paquet, permission « signature »). Vérifié dans les deux sens : l'autre appli se synchronise dans la seconde, même en arrière-plan.
+    - Agenda : tirer vers le bas relance une synchro, y compris sur la grille du mois.
+
 ## Décisions
 
 - **Un dépôt par appli + une bibliothèque commune** en build composite (`includeBuild`) : pas de publication de paquet à gérer, un seul catalogue de versions.
@@ -94,3 +100,6 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
 - **Disque** : l'émulateur a pu être réinstallé une fois l'ancien cluster `myown-dev` supprimé (76 Go libres) ; avec le cluster `myown-dev2` actif, il reste environ 69 Go.
 - **Abonnements : `sync-collection` renvoie une liste vide** sur la copie qu'en garde Nextcloud, alors que les objets y sont. La synchro des abonnements compare donc les ETags (une requête PROPFIND, puis téléchargement de ce qui a changé).
 - **Abonnements : Nextcloud annonce VTODO** sur tout abonnement, même un flux d'événements, ce qui l'aurait fait apparaître comme liste dans Tâches. On reconnaît les abonnements par une seconde requête sans l'en-tête (type `cs:subscribed`), et ils ne comptent jamais comme listes de tâches.
+- **Synchro bloquée derrière une relance** : `ExistingWorkPolicy.APPEND_OR_REPLACE` met une nouvelle demande en attente derrière un travail en relance (backoff exponentiel), au lieu de la lancer. Remplacé par `REPLACE` ; une synchro interrompue est sans danger, les modifications restent marquées « à envoyer ».
+- **Test du premier plan trop rapide** : `ProcessLifecycleOwner` attend 700 ms avant de considérer l'appli en arrière-plan. Un retour en moins d'une seconde ne déclenche pas de synchro ; les tests attendent donc 2 à 3 s.
+- **Nextcloud limite la création d'agendas** (429 « Too many calendars created ») après plusieurs tests d'intégration : liste de test créée avec `occ dav:create-calendar`.
