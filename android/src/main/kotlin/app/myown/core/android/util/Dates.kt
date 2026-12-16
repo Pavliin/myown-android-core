@@ -25,7 +25,7 @@ object Dates {
     }
 
     fun short(d: LocalDate, today: LocalDate = LocalDate.now()): String =
-        (if (d.year == today.year) dayMonth else dayMonthYear).format(d).replaceFirstChar { it.uppercase() }
+        (if (d.year == today.year) dayMonth else dayMonthYear).format(d)
 
     fun long(d: LocalDate, today: LocalDate = LocalDate.now()): String =
         (if (d.year == today.year) full else fullYear).format(d).replaceFirstChar { it.uppercase() }
