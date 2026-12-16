@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Builds de debug seulement : HTTP en clair autorisé vers localhost (Nextcloud de test via adb reverse).
+     Les builds release n'ont pas ce fichier : HTTPS obligatoire. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

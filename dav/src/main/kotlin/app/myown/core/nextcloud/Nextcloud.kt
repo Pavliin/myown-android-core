@@ -34,7 +34,8 @@ private fun JsonElement?.int(key: String) = (this as? JsonObject)?.get(key)?.jso
  * connecte dans le navigateur (SSO Authentik compris) et Nextcloud remet un mot de passe
  * d'application, révocable dans Paramètres → Sécurité.
  */
-class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, private val userAgent: String) {
+class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, userAgent: String) {
+    private val userAgent = app.myown.core.dav.asciiHeader(userAgent)
 
     data class Start(val loginUrl: String, val pollEndpoint: String, val token: String)
 

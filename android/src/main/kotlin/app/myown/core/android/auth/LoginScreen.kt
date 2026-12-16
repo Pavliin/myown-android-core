@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -90,6 +91,18 @@ fun LoginScreen(
     suspend fun finish(acc: NcAccount) {
         val user = OcsClient(DavClient(acc, userAgent)).currentUser()
         store.save(acc, user.displayName, user.id)
+    }
+
+    fun manual() {
+        if (busy || server.isBlank() || login.isBlank() || appPassword.isBlank()) return
+        error = null; busy = true
+        scope.launch {
+            try {
+                finish(NcAccount(LoginFlow.normalizeServer(server), login, appPassword))
+            } catch (e: Exception) {
+                error = describe(e)
+            } finally { busy = false }
+        }
     }
 
     fun startFlow() {
@@ -178,7 +191,8 @@ fun LoginScreen(
                             label = { Text("Mot de passe d'application") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onGo = { manual() }),
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
@@ -189,16 +203,7 @@ fun LoginScreen(
                         )
                         OutlinedButton(
                             enabled = !busy && server.isNotBlank() && login.isNotBlank() && appPassword.isNotBlank(),
-                            onClick = {
-                                error = null; busy = true
-                                scope.launch {
-                                    try {
-                                        finish(NcAccount(LoginFlow.normalizeServer(server), login, appPassword))
-                                    } catch (e: Exception) {
-                                        error = describe(e)
-                                    } finally { busy = false }
-                                }
-                            },
+                            onClick = { manual() },
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Se connecter manuellement") }
                     }
@@ -206,7 +211,6 @@ fun LoginScreen(
             }
         }
     }
-    LaunchedEffect(Unit) { }
 }
 
 private fun openBrowser(context: Context, url: String) {

@@ -4,4 +4,4 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.compose) apply false
 }
-allprojects { group = "app.myown.core" }
+allprojects { group = "app.myown.core"; version = "0.1.0" }

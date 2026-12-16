@@ -48,13 +48,14 @@ class Multistatus(val responses: List<DavResponse>, val syncToken: String?)
  * exigent l'absence (`If-None-Match: *`) : on n'écrase jamais une modification faite ailleurs.
  */
 class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient? = null) {
+    private val ua = asciiHeader(userAgent)
 
     val http: OkHttpClient = (client ?: defaultClient).newBuilder()
         .addInterceptor { chain ->
             chain.proceed(
                 chain.request().newBuilder()
                     .header("Authorization", okhttp3.Credentials.basic(account.loginName, account.appPassword, Charsets.UTF_8))
-                    .header("User-Agent", userAgent)
+                    .header("User-Agent", ua)
                     .build(),
             )
         }
@@ -177,3 +178,7 @@ fun Element.childElements(ns: String? = null, local: String? = null): List<Eleme
 }
 
 fun String.xmlEscape(): String = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+
+/** Les en-têtes HTTP doivent rester en ASCII (OkHttp refuse « Tâches ») : on retire les accents. */
+fun asciiHeader(s: String): String =
+    java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace(Regex("[^\\x20-\\x7E]"), "?")
