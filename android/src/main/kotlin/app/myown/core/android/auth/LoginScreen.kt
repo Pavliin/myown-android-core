@@ -166,6 +166,14 @@ fun LoginScreen(
                         Spacer(Modifier.size(12.dp))
                         Text("En attente de la connexion dans le navigateur…")
                     }
+                    // Les pages de Nextcloud ne guident pas : deux écrans avant le SSO, en anglais parfois.
+                    Text(
+                        "Dans le navigateur : « Se connecter » (Log in), puis le bouton de connexion de votre organisation " +
+                            "(par exemple « Se connecter avec authentik ») plutôt que le formulaire, et enfin « Autoriser l'accès » (Grant access).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                     pendingUrl?.let { url ->
                         Row {
                             TextButton(onClick = { openBrowser(context, url) }) { Text("Rouvrir") }
