@@ -1,0 +1,61 @@
+# Journal de développement des applis Android
+
+Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les applis mobiles Nextcloud d'agenda, de tâches et de notes, jugées trop pauvres. But : les installer sur le téléphone dès le lendemain.
+
+## Étapes
+
+1. **Outillage** (sans droits root, tout dans le dossier personnel) :
+   - JDK Temurin 17 dans `~/.local/opt` ;
+   - SDK Android dans `~/Android/Sdk` : plateforme 35, build-tools 35, platform-tools, émulateur, image système `android-34 google_apis x86_64` ;
+   - variables dans `~/Android/env.sh`.
+2. **Émulateur « Pixel 8 »** : AVD `pixel8`, 1080×2400 à 420 dpi, 2 Go de RAM, partition de données de 3 Go, lancé sans fenêtre (`-no-window -gpu swiftshader_indirect`).
+   - Les captures d'écran se font avec `adb exec-out screencap -p`.
+   - Un petit script pilote l'interface par l'arbre d'accessibilité (`uiautomator dump`).
+3. **Bibliothèque commune** (`myown-android-core`) :
+   - module `dav` : iCalendar, récurrences, CalDAV, WebDAV, OCS, fusions ;
+   - module `android` : connexion, thème, composants, rappels.
+   - 27 tests unitaires, plus 2 tests d'intégration validés contre le Nextcloud 35 du cluster de dev : aller-retour CalDAV avec jeton de synchro et conflit 412 ; fichiers, partages et recherche de comptes.
+4. **Tâches** (`myown-taches`) : listes CalDAV (VTODO), vues Aujourd'hui / À venir / Toutes / Sans date / Terminées, saisie rapide en langage naturel, date ou échéance, récurrences, sous-tâches, rappels, glisser pour terminer ou supprimer avec annulation.
+5. **Agenda** (`myown-agenda`) :
+   - vues mois, semaine, 3 jours, jour et planning ;
+   - édition avec portée sur les séries (cet événement / les suivants / tous) ;
+   - les tâches de la liste « Tâches » apparaissent dans l'agenda ;
+   - création de tâches depuis l'agenda, ouverture d'une tâche dans l'appli Tâches.
+6. **Notes** (`myown-notes`) :
+   - fichiers Markdown du dossier Notes de Nextcloud, en WebDAV ;
+   - aperçu avec cases à cocher cliquables, édition avec barre d'outils et listes qui se prolongent à la ligne ;
+   - étiquettes dans un en-tête YAML, affichées en onglets ;
+   - partage en lecture ou modification ;
+   - suivi des modifications avec notification et surlignage.
+
+## Décisions
+
+- **Un dépôt par appli + une bibliothèque commune** en build composite (`includeBuild`) : pas de publication de paquet à gérer, un seul catalogue de versions.
+- **Rendu des échéances dans l'agenda** (proposition faite au lieu du simple dégradé) :
+  - le jour J, une pastille avec un drapeau ;
+  - les jours précédents (7 au plus, ou depuis le début pour une période), une fine barre en bas de case dont l'opacité monte jusqu'au jour J.
+  - Dans le planning et la liste du jour, une section « Échéances à venir » avec le compte à rebours (« dans 3 j »).
+  - Une échéance ne ressemble jamais à un événement du jour : on voit qu'elle approche, sans croire qu'il faut la faire ce jour-là.
+- **Étiquettes des notes dans un en-tête YAML** (`tags: [courses, maison]`) : l'API Notes n'a qu'une catégorie par note, et les étiquettes collaboratives de Nextcloud sont visibles par tous les comptes de l'installation. L'en-tête voyage avec le fichier, donc avec le partage.
+- **Partage des notes par l'API OCS** (celle de l'appli Fichiers) : l'API de l'appli Notes n'expose aucun partage, alors que Nextcloud sait partager le fichier.
+- **Liste de courses partagée** (« Suivre cette note ») : Nextcloud ne pousse pas de notification aux applis tierces, donc l'appli interroge l'ETag du fichier :
+  - toutes les 15 s quand la note est ouverte ;
+  - toutes les 20 s quand l'appli est au premier plan ;
+  - toutes les 15 min en arrière-plan (WorkManager) ;
+  - ou toutes les 20 s même écran éteint avec le « suivi en direct », un service de premier plan arrêté automatiquement au bout de 3 h.
+  - Les lignes changées depuis la dernière visite sont surlignées. Une modification concurrente est fusionnée ligne à ligne au lieu d'écraser.
+- **Signature des APK de release avec la clé de débogage**, en attendant une décision sur une vraie clé de publication (à créer et à sauvegarder par l'utilisateur).
+
+## Problèmes rencontrés
+
+- **Image système ATD (`aosp_atd`) : captures d'écran toutes noires**, quels que soient le mode GPU ou la méthode de capture. Remplacée par l'image `google_apis`.
+- **Images système de 8 Go** : fichiers `.img` creux rendus réellement creux avec `fallocate --dig-holes`, environ 7 Go gagnés.
+- **OkHttp refuse les caractères non ASCII dans les en-têtes** : le User-Agent « MyOwn Tâches » faisait échouer toutes les requêtes (« Unexpected char 0xe2 »). Corrigé par `asciiHeader()`, qui translittère.
+- **HTTP en clair vers `localhost` bloqué par Android** : configuration réseau de débogage, limitée à `localhost` et aux builds de debug.
+- **Bouton de connexion caché par le clavier** sur l'écran du mot de passe d'appli : la touche Entrée valide aussi le formulaire.
+- **Éviction des pods du cluster de dev** : le téléchargement de l'image système, ajouté à un autre projet qui écrit beaucoup sur le même disque, a fait passer l'espace libre sous le seuil du kubelet k3d (`nodefs.available<5%`).
+  - Nextcloud, PostgreSQL et Redis ont été évincés.
+  - Le nœud ne lève sa pression disque qu'une fois revenu au-dessus de 15 % libre (seuil 5 % + `evictionMinimumReclaim` de 10 %) ; à 14,7 % il restait bloqué.
+  - Rien n'a été modifié sur l'infrastructure.
+- **Le certificat TLS du cluster de dev est celui par défaut de Traefik** : tests faits par `kubectl port-forward` sur `http://localhost:8080`, avec `adb reverse` pour l'émulateur.
+- **Mots de passe d'appli créés par `occ user:auth-tokens:add`** : leur sortie n'est pas au format attendu par un `grep` naïf. On récupère la valeur sans jamais l'afficher, et on la garde en mode 600 dans le dossier temporaire de la session.

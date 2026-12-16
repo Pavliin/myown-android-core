@@ -1,0 +1,59 @@
+# myown-android-core
+
+Bibliothèque commune des trois applis Android MyOwn : **Agenda**, **Tâches** et **Notes**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`) et se branche directement sur Nextcloud, sans serveur intermédiaire.
+
+## Contenu
+
+| Module | Rôle |
+|---|---|
+| `dav` (JVM pur, testable sans Android) | iCalendar (analyse et écriture sans perte, dépliage des lignes), récurrences RRULE/RDATE/EXDATE, fusion à trois au niveau des propriétés iCalendar, client WebDAV/CalDAV (synchro `sync-collection` + `calendar-multiget`, ETag), Login Flow v2, API OCS (partages, recherche de comptes, réglages Notes), fichiers WebDAV, fusion de texte ligne à ligne, en-tête YAML des notes, saisie rapide en français (« demain 14h », « avant vendredi », « chaque lundi »), description d'une récurrence en français |
+| `android` (bibliothèque Android) | Connexion (Login Flow dans un onglet personnalisé, ou mot de passe d'appli), mot de passe d'appli chiffré par le Keystore, thème Material 3 (sombre par défaut, couleurs du téléphone), composants communs (réglages, sélecteurs de date, d'heure et de récurrence), dates en français, rappels locaux (AlarmManager, reprogrammés au démarrage) |
+
+## Utilisation dans une appli (build composite)
+
+Les applis ne consomment pas de paquet publié : elles incluent ce dépôt, cloné à côté.
+
+```kotlin
+// settings.gradle.kts de l'appli
+dependencyResolutionManagement {
+    versionCatalogs { create("libs") { from(files("../myown-android-core/gradle/libs.versions.toml")) } }
+}
+includeBuild("../myown-android-core")
+```
+
+```kotlin
+// app/build.gradle.kts
+dependencies { implementation("app.myown.core:android:0.1.0") }
+```
+
+Le catalogue de versions est partagé : une montée de version de Compose, Room, etc. se fait à un seul endroit pour les trois applis.
+
+## Construire et tester
+
+Pré-requis : JDK 17, SDK Android (plateforme 35, build-tools 35). `local.properties` contient `sdk.dir=…` (non versionné).
+
+```bash
+./gradlew :dav:test
+```
+
+Les tests d'intégration (`IntegrationTest`) tournent contre un vrai Nextcloud quand ces variables sont définies, et sont ignorés sinon :
+
+```bash
+NC_URL=http://localhost:8080 NC_USER=test-android NC_APP=<mot de passe d'appli> NC_USER2=test-android2 ./gradlew :dav:test
+```
+
+## Choix
+
+- **Pas de dépendance iCalendar** (ical4j pèse plusieurs Mo et réécrit les objets) : l'analyseur maison garde intactes les propriétés inconnues, pour ne rien abîmer de ce qu'écrivent Nextcloud ou Thunderbird.
+- **Hors ligne d'abord** : chaque appli garde un cache Room, envoie ses modifications avec `If-Match` et fusionne en cas de conflit (412) au lieu d'écraser.
+- **Une tâche datée ou une échéance**, distinction demandée pour Tâches et Agenda. Pour rester compatible avec l'appli Tasks de Nextcloud :
+  - date (« à faire ce jour-là ») = `DTSTART` et `DUE` le même jour ;
+  - échéance (« à faire avant ») = `DUE` seul ;
+  - période = `DTSTART` puis `DUE`.
+- **Tâche récurrente terminée** : une copie terminée est créée (historique) et la tâche passe à l'occurrence suivante. Option « répéter à partir de la réalisation » via `X-MYOWN-REPEAT-FROM:COMPLETION`.
+
+Le journal des étapes, des décisions et des problèmes rencontrés est dans [`docs/journal.md`](docs/journal.md).
+
+## Licence
+
+AGPL-3.0, comme MyOwn.
