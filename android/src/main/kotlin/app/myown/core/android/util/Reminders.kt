@@ -21,6 +21,8 @@ interface ReminderHost {
     val notificationIcon: Int
     /** Activité ouverte au toucher d'une notification. */
     fun launchIntent(context: Context, deepLink: String?): Intent
+    /** Boutons ajoutés à la notification d'un rappel (ex. « Terminée » dans Tâches). */
+    fun reminderActions(context: Context, id: String, deepLink: String?): List<NotificationCompat.Action> = emptyList()
 }
 
 /**
@@ -64,6 +66,9 @@ object Reminders {
         return PendingIntent.getBroadcast(context, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /** Identifiant de la notification d'un rappel, pour la retirer après une action. */
+    fun notificationId(id: String) = id.hashCode()
+
     fun show(context: Context, id: String, title: String, text: String, deepLink: String?, channel: String = CHANNEL, onlyAlertOnce: Boolean = false) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -82,9 +87,10 @@ object Reminders {
             .setAutoCancel(true)
             .setOnlyAlertOnce(onlyAlertOnce)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .apply { host.reminderActions(context, id, deepLink).forEach { addAction(it) } }
             .build()
         @Suppress("MissingPermission")
-        NotificationManagerCompat.from(context).notify(id.hashCode(), n)
+        NotificationManagerCompat.from(context).notify(notificationId(id), n)
     }
 }
 
