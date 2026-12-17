@@ -24,8 +24,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tests (dav) et build (android)
-        run: ./gradlew :dav:test :android:assembleRelease
+      - name: Tests (dav), Lint et build (android)
+        run: ./gradlew :dav:test :android:lintRelease :android:assembleRelease
 
   apps:
     needs: core
@@ -35,7 +35,8 @@ jobs:
       matrix:
         app: [myown-agenda, myown-taches, myown-notes, myown-contacts]
     steps:
-      # Les applis incluent le core cloné à côté (build composite).
+      # Les applis prennent le clone voisin s'il existe : ici, le core de ce commit, pas celui
+      # de leur sous-module.
       - uses: actions/checkout@v4
         with:
           path: myown-android-core
@@ -50,4 +51,4 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Tests et build de ${{ matrix.app }}
         working-directory: ${{ matrix.app }}
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebug

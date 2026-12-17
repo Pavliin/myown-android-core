@@ -1,7 +1,7 @@
 # Catalogue de versions partagé par tous les dépôts (core + applis).
 # Les applis le lisent via ../myown-android-core/gradle/libs.versions.toml.
 [versions]
-agp = "8.7.3"
+agp = "8.13.2"
 kotlin = "2.1.0"
 ksp = "2.1.0-1.0.29"
 composeBom = "2024.12.01"
