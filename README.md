@@ -1,5 +1,7 @@
 # myown-android-core
 
+[![CI](https://github.com/Pavliin/myown-android-core/actions/workflows/ci.yml/badge.svg)](https://github.com/Pavliin/myown-android-core/actions/workflows/ci.yml)
+
 Bibliothèque commune des applis Android MyOwn : **Agenda**, **Tâches**, **Notes** et **Contacts**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`, `myown-contacts`) et parle directement au serveur, sans serveur intermédiaire.
 
 Les applis sont conçues d'abord pour Nextcloud, dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn). Agenda, Tâches et Contacts fonctionnent avec tout serveur CalDAV/CardDAV standard (testées avec Nextcloud et Radicale) ; Notes dépend de Nextcloud.

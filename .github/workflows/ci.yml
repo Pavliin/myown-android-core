@@ -1,0 +1,53 @@
+# Construit et teste la bibliothèque, puis construit chaque appli avec cette version du core :
+# une modification ici qui casserait une appli se voit avant d'être fusionnée.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests (dav) et build (android)
+        run: ./gradlew :dav:test :android:assembleRelease
+
+  apps:
+    needs: core
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [myown-agenda, myown-taches, myown-notes, myown-contacts]
+    steps:
+      # Les applis incluent le core cloné à côté (build composite).
+      - uses: actions/checkout@v4
+        with:
+          path: myown-android-core
+      - uses: actions/checkout@v4
+        with:
+          repository: Pavliin/${{ matrix.app }}
+          path: ${{ matrix.app }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests et build de ${{ matrix.app }}
+        working-directory: ${{ matrix.app }}
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
