@@ -35,8 +35,8 @@ Secrets à définir dans chaque dépôt d'appli (Settings → Secrets and variab
 
 Gratuit, sans publicité, sans achat intégré. Public cible : 18 ans et plus (évite le questionnaire
 « Familles » ; rien n'est destiné aux enfants). Classification du contenu : aucun contenu sensible,
-pas d'interaction entre utilisateurs dans l'appli (le partage de Notes passe par le serveur de la
-personne, entre comptes qu'elle connaît : répondre « Non » au partage avec des inconnus).
+interaction entre utilisateurs : « Oui » pour Notes seulement (partage de notes entre comptes du
+serveur), « Non » pour les trois autres. Pas à pas : [procedure-play-console.md](procedure-play-console.md).
 
 **Accès à l'appli** (l'examen de Google doit pouvoir se connecter) : « Certaines fonctionnalités
 sont restreintes ». Fournir l'adresse d'un serveur et un compte de démonstration, sans données
