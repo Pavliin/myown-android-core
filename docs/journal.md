@@ -43,7 +43,7 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
    - Corrigé pendant ces tests : indicateur « Synchronisation… » bloqué, fiches en lecture seule dans Google Contacts, nom affiché recomposé par Android, conflit qui écrasait les champs modifiés sur le serveur (problèmes ci-dessous).
    - Écran de connexion commun : il explique désormais les étapes des pages Nextcloud (« Log in », bouton du SSO plutôt que le formulaire, « Grant access »), qui ont dérouté à la première connexion en production.
 
-9. **Abonnements dans l'Agenda** (16 décembre) : les agendas ajoutés dans Nextcloud par « Nouvel abonnement depuis un lien » (séances openGym) n'apparaissaient pas.
+9. **Abonnements dans l'Agenda** (16 décembre) : les agendas ajoutés dans Nextcloud par « Nouvel abonnement depuis un lien » (par exemple le planning d'une salle de sport) n'apparaissaient pas.
    - Nextcloud ne les présente comme des agendas qu'aux clients qui envoient l'en-tête `X-NC-CalDAV-Webcal-Caching: On` (lu dans `apps/dav/lib/CalDAV/WebcalCaching/Plugin.php`). Ils sont alors en lecture seule, avec une copie rafraîchie par Nextcloud lui-même. La bibliothèque envoie l'en-tête sur toutes ses requêtes ; il est sans effet hors CalDAV.
    - Testé contre le Nextcloud de dev avec un abonnement au lien public d'un autre agenda : l'abonnement apparaît, en lecture seule et sans boutons de modification, et une séance supprimée ou renommée à la source suit après le rafraîchissement de Nextcloud. Test d'intégration ajouté.
 
@@ -103,3 +103,10 @@ Démarré le 16 décembre 2026 (nuit). Trois applis à soi pour remplacer les ap
 - **Synchro bloquée derrière une relance** : `ExistingWorkPolicy.APPEND_OR_REPLACE` met une nouvelle demande en attente derrière un travail en relance (backoff exponentiel), au lieu de la lancer. Remplacé par `REPLACE` ; une synchro interrompue est sans danger, les modifications restent marquées « à envoyer ».
 - **Test du premier plan trop rapide** : `ProcessLifecycleOwner` attend 700 ms avant de considérer l'appli en arrière-plan. Un retour en moins d'une seconde ne déclenche pas de synchro ; les tests attendent donc 2 à 3 s.
 - **Nextcloud limite la création d'agendas** (429 « Too many calendars created ») après plusieurs tests d'intégration : liste de test créée avec `occ dav:create-calendar`.
+
+## Ouverture à tout serveur CalDAV/CardDAV (17 décembre)
+
+- **Constat** avant la publication : Agenda, Tâches et Contacts ne marchaient qu'avec Nextcloud. La découverte partait toujours de `/remote.php/dav/`, et la connexion demandait l'identité du compte à l'API OCS.
+- **Découverte standard** (`DavDiscovery`, RFC 6764) : `current-user-principal` est cherché à l'adresse saisie, puis à `/.well-known/caldav` ou `carddav`, puis à `/remote.php/dav/`, puis à la racine. Le principal donne la collection d'accueil. Un 401 ne coupe pas la recherche : la redirection `.well-known` d'un Nextcloud peut viser un autre hôte (le cluster de dev, par la redirection de port, renvoie vers son nom public), et OkHttp n'y envoie pas les identifiants. Tests sur un faux serveur : Radicale à la racine, Baïkal sous `/dav.php`, Nextcloud sans `.well-known`, redirection vers un autre hôte, mauvais mot de passe.
+- **Connexion** : `LoginScreen(otherServers = "CalDAV" | "CardDAV")`. Si le Login Flow n'existe pas, l'écran ouvre la connexion par identifiant et mot de passe. Si l'API OCS ne répond pas, le compte est validé par la découverte DAV. Notes garde le comportement Nextcloud seul.
+- **Testé** sur l'émulateur avec Radicale 3.9 en local : Agenda (création d'agenda, événement dans les deux sens), Tâches (adresse CalDAV complète, création de liste, saisie rapide), Contacts (création du carnet, contact dans les deux sens). Puis Tâches de nouveau contre le Nextcloud de dev, où la redirection `.well-known` vise un autre hôte.

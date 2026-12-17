@@ -1,13 +1,15 @@
 # myown-android-core
 
-Bibliothèque commune des applis Android MyOwn : **Agenda**, **Tâches**, **Notes** et **Contacts**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`, `myown-contacts`) et se branche directement sur Nextcloud, sans serveur intermédiaire.
+Bibliothèque commune des applis Android MyOwn : **Agenda**, **Tâches**, **Notes** et **Contacts**. Chaque appli a son dépôt (`myown-agenda`, `myown-taches`, `myown-notes`, `myown-contacts`) et parle directement au serveur, sans serveur intermédiaire.
+
+Les applis sont conçues d'abord pour Nextcloud, dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn). Agenda, Tâches et Contacts fonctionnent avec tout serveur CalDAV/CardDAV standard (testées avec Nextcloud et Radicale) ; Notes dépend de Nextcloud.
 
 ## Contenu
 
 | Module | Rôle |
 |---|---|
-| `dav` (JVM pur, testable sans Android) | iCalendar (analyse et écriture sans perte, dépliage des lignes), récurrences RRULE/RDATE/EXDATE, fusion à trois au niveau des propriétés iCalendar, client WebDAV/CalDAV/CardDAV (synchro `sync-collection` + `calendar-multiget` / `addressbook-multiget`, ETag), vCard 3.0/4.0 (lecture et écriture sans perte : seules les valeurs modifiées sont réécrites), Login Flow v2, API OCS (partages, recherche de comptes, réglages Notes), fichiers WebDAV, fusion de texte ligne à ligne, en-tête YAML des notes, saisie rapide en français (« demain 14h », « avant vendredi », « chaque lundi »), description d'une récurrence en français |
-| `android` (bibliothèque Android) | Connexion (Login Flow dans un onglet personnalisé, ou mot de passe d'appli), mot de passe d'appli chiffré par le Keystore, thème Material 3 (sombre par défaut, couleurs du téléphone), composants communs (réglages, sélecteurs de date, d'heure et de récurrence), dates en français, rappels locaux (AlarmManager, reprogrammés au démarrage) |
+| `dav` (JVM pur, testable sans Android) | iCalendar (analyse et écriture sans perte, dépliage des lignes), récurrences RRULE/RDATE/EXDATE, fusion à trois au niveau des propriétés iCalendar, client WebDAV/CalDAV/CardDAV (découverte standard RFC 6764 : adresse saisie, `/.well-known`, puis `/remote.php/dav/` de Nextcloud ; synchro `sync-collection` + `calendar-multiget` / `addressbook-multiget`, ETag), vCard 3.0/4.0 (lecture et écriture sans perte : seules les valeurs modifiées sont réécrites), Login Flow v2 et API OCS de Nextcloud (partages, recherche de comptes, réglages Notes), fichiers WebDAV, fusion de texte ligne à ligne, en-tête YAML des notes, saisie rapide en français (« demain 14h », « avant vendredi », « chaque lundi »), description d'une récurrence en français |
+| `android` (bibliothèque Android) | Connexion (Login Flow de Nextcloud dans un onglet personnalisé, ou identifiant et mot de passe pour tout serveur CalDAV/CardDAV), mot de passe d'appli chiffré par le Keystore, thème Material 3 (sombre par défaut, couleurs du téléphone), composants communs (réglages, sélecteurs de date, d'heure et de récurrence), dates en français, rappels locaux (AlarmManager, reprogrammés au démarrage) |
 
 ## Utilisation dans une appli (build composite)
 

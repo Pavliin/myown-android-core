@@ -25,7 +25,7 @@ data class AddressBookInfo(
 }
 
 /**
- * Client CardDAV pour Nextcloud, même logique que [CalDavClient] : découverte
+ * Client CardDAV (Nextcloud ou tout serveur standard), même logique que [CalDavClient] : découverte
  * (`addressbook-home-set`), synchro par différence (`sync-collection`), puis
  * `addressbook-multiget` des cartes changées. Les objets et résultats sont les mêmes types.
  */
@@ -35,14 +35,7 @@ class CardDavClient(val dav: DavClient) {
 
     suspend fun addressBookHome(): HttpUrl {
         homeCache?.let { return it }
-        val root = dav.resolve("/remote.php/dav/")
-        val p = dav.propfind(root, 0, PROPFIND_PRINCIPAL).responses.firstOrNull()
-        val principalHref = p?.prop(Ns.DAV, "current-user-principal")?.childElements(Ns.DAV, "href")?.firstOrNull()?.textContent?.trim()
-            ?: "/remote.php/dav/principals/users/${dav.account.loginName}/"
-        val h = dav.propfind(dav.resolve(principalHref), 0, PROPFIND_HOME).responses.firstOrNull()
-        val homeHref = h?.prop(Ns.CARDDAV, "addressbook-home-set")?.childElements(Ns.DAV, "href")?.firstOrNull()?.textContent?.trim()
-            ?: "/remote.php/dav/addressbooks/users/${dav.account.loginName}/"
-        return dav.resolve(homeHref).also { homeCache = it }
+        return DavDiscovery.home(dav, DavDiscovery.Service.CARDDAV).also { homeCache = it }
     }
 
     /**
@@ -130,8 +123,6 @@ class CardDavClient(val dav: DavClient) {
     suspend fun delete(href: String, etag: String?) = dav.delete(dav.resolve(href), etag)
 
     companion object {
-        private const val PROPFIND_PRINCIPAL = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"""
-        private const val PROPFIND_HOME = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><c:addressbook-home-set/></d:prop></d:propfind>"""
         private const val PROPFIND_BOOKS = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns">
  <d:prop>

@@ -25,7 +25,7 @@ class CalendarObject(val href: String, val etag: String?, val data: String?)
 class SyncResult(val changed: List<CalendarObject>, val deletedHrefs: List<String>, val newToken: String?, val fullResync: Boolean)
 
 /**
- * Client CalDAV pour Nextcloud. Découverte : `current-user-principal` → `calendar-home-set` →
+ * Client CalDAV (Nextcloud ou tout serveur standard). Découverte : `current-user-principal` → `calendar-home-set` →
  * collections de l'accueil. Synchro : `sync-collection` puis `calendar-multiget` des changements.
  */
 class CalDavClient(val dav: DavClient) {
@@ -34,14 +34,7 @@ class CalDavClient(val dav: DavClient) {
 
     suspend fun calendarHome(): HttpUrl {
         homeCache?.let { return it }
-        val root = dav.resolve("/remote.php/dav/")
-        val p = dav.propfind(root, 0, PROPFIND_PRINCIPAL).responses.firstOrNull()
-        val principalHref = p?.prop(Ns.DAV, "current-user-principal")?.childElements(Ns.DAV, "href")?.firstOrNull()?.textContent?.trim()
-            ?: "/remote.php/dav/principals/users/${dav.account.loginName}/"
-        val h = dav.propfind(dav.resolve(principalHref), 0, PROPFIND_HOME).responses.firstOrNull()
-        val homeHref = h?.prop(Ns.CALDAV, "calendar-home-set")?.childElements(Ns.DAV, "href")?.firstOrNull()?.textContent?.trim()
-            ?: "/remote.php/dav/calendars/${dav.account.loginName}/"
-        return dav.resolve(homeHref).also { homeCache = it }
+        return DavDiscovery.home(dav, DavDiscovery.Service.CALDAV).also { homeCache = it }
     }
 
     suspend fun listCalendars(): List<CalendarInfo> {
@@ -161,8 +154,6 @@ class CalDavClient(val dav: DavClient) {
             return when (v.length) { 7 -> v; 9 -> v.take(7); 4 -> "#" + v.drop(1).map { "$it$it" }.joinToString(""); else -> null }
         }
 
-        private const val PROPFIND_PRINCIPAL = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"""
-        private const val PROPFIND_HOME = """<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-home-set/></d:prop></d:propfind>"""
         private const val PROPFIND_ETAGS = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:"><d:prop><d:getetag/></d:prop></d:propfind>"""
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.myown.core.dav.DavClient
+import app.myown.core.dav.DavDiscovery
 import app.myown.core.dav.DavException
 import app.myown.core.dav.NcAccount
 import app.myown.core.nextcloud.LoginFlow
@@ -64,9 +65,10 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 /**
- * Écran de connexion commun. Chemin principal : Login Flow v2 dans le navigateur (le SSO
- * fonctionne, l'appli ne voit pas le mot de passe). Chemin de secours repliable : identifiant +
- * mot de passe d'application créé à la main dans Nextcloud.
+ * Écran de connexion commun. Chemin principal : Login Flow v2 de Nextcloud dans le navigateur (le
+ * SSO fonctionne, l'appli ne voit pas le mot de passe). Chemin repliable : identifiant + mot de
+ * passe, pour un mot de passe d'application Nextcloud ou, si [otherServers] est donné (« CalDAV »,
+ * « CardDAV »), pour tout serveur de ce type : le compte est alors vérifié par découverte DAV.
  */
 @Composable
 fun LoginScreen(
@@ -75,6 +77,7 @@ fun LoginScreen(
     store: AccountStore,
     userAgent: String,
     defaultServer: String = "",
+    otherServers: String? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -89,8 +92,34 @@ fun LoginScreen(
     val clipboard = LocalClipboardManager.current
 
     suspend fun finish(acc: NcAccount) {
-        val user = OcsClient(DavClient(acc, userAgent)).currentUser()
-        store.save(acc, user.displayName, user.id)
+        val dav = DavClient(acc, userAgent)
+        val nc = try {
+            OcsClient(dav).currentUser()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (otherServers == null) throw e
+            null
+        }
+        if (nc != null) return store.save(acc, nc.displayName, nc.id)
+        // Pas un Nextcloud : le compte est valable si le serveur indique son principal DAV.
+        val order = if (otherServers == "CardDAV") listOf(DavDiscovery.Service.CARDDAV, DavDiscovery.Service.CALDAV)
+        else listOf(DavDiscovery.Service.CALDAV, DavDiscovery.Service.CARDDAV)
+        var last: Exception? = null
+        for (svc in order) {
+            try {
+                val p = DavDiscovery.principal(dav, svc)
+                return store.save(acc, p.displayName ?: acc.loginName, acc.loginName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: DavException) {
+                if (e.code == 401) throw e
+                last = e
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw last ?: IOException("Aucun service $otherServers trouvé à cette adresse")
     }
 
     fun manual() {
@@ -118,7 +147,13 @@ fun LoginScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = describe(e)
+                if (otherServers != null && pendingUrl == null && e is DavException && e.code in setOf(401, 403, 404, 405)) {
+                    // Pas de Login Flow : ce n'est pas un Nextcloud, on propose l'identifiant et le mot de passe.
+                    advanced = true
+                    error = "Ce serveur n'est pas un Nextcloud : connectez-vous avec votre identifiant et votre mot de passe, ci-dessous."
+                } else {
+                    error = describe(e)
+                }
             } finally {
                 busy = false
                 pendingUrl = null
@@ -138,7 +173,8 @@ fun LoginScreen(
                 Text(appName, style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Connectez-vous à votre Nextcloud. La connexion se fait dans le navigateur ; l'appli ne voit jamais votre mot de passe.",
+                    if (otherServers == null) "Connectez-vous à votre Nextcloud. La connexion se fait dans le navigateur ; l'appli ne voit jamais votre mot de passe."
+                    else "Connectez-vous à votre Nextcloud ou à tout autre serveur $otherServers. Avec Nextcloud, la connexion se fait dans le navigateur ; l'appli ne voit jamais votre mot de passe.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -148,7 +184,7 @@ fun LoginScreen(
                     value = server,
                     onValueChange = { server = it.trim() },
                     label = { Text("Adresse du serveur") },
-                    placeholder = { Text("nextcloud.exemple.fr") },
+                    placeholder = { Text(if (otherServers == null) "nextcloud.exemple.fr" else "cloud.exemple.fr") },
                     leadingIcon = { Icon(Icons.Outlined.Cloud, null) },
                     singleLine = true,
                     enabled = !busy,
@@ -188,7 +224,13 @@ fun LoginScreen(
                 }
                 Spacer(Modifier.height(24.dp))
                 TextButton(onClick = { advanced = !advanced }) {
-                    Text(if (advanced) "Masquer la connexion manuelle" else "Connexion avec un mot de passe d'application")
+                    Text(
+                        when {
+                            advanced -> "Masquer la connexion manuelle"
+                            otherServers == null -> "Connexion avec un mot de passe d'application"
+                            else -> "Autre serveur, ou connexion par mot de passe"
+                        },
+                    )
                 }
                 AnimatedVisibility(advanced) {
                     Column {
@@ -196,7 +238,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             appPassword, { appPassword = it.trim() },
-                            label = { Text("Mot de passe d'application") },
+                            label = { Text(if (otherServers == null) "Mot de passe d'application" else "Mot de passe") },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
@@ -204,7 +246,10 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            "À créer dans Nextcloud : Paramètres personnels → Sécurité → Créer un mot de passe d'application.",
+                            if (otherServers == null) "À créer dans Nextcloud : Paramètres personnels → Sécurité → Créer un mot de passe d'application."
+                            else "Nextcloud : de préférence un mot de passe d'application (Paramètres personnels → Sécurité). " +
+                                "Autre serveur : votre mot de passe, ou un mot de passe d'application si le serveur en propose. " +
+                                "Il est gardé chiffré sur le téléphone. Adresse : celle du serveur, ou son adresse CalDAV/CardDAV complète.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp),
