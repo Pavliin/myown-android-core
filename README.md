@@ -15,7 +15,9 @@ Les applis sont conçues d'abord pour Nextcloud, dans le cadre de [MyOwn](https:
 
 ## Utilisation dans une appli (build composite)
 
-Les applis ne consomment pas de paquet publié : elles incluent ce dépôt, cloné à côté.
+Les applis ne consomment pas de paquet publié : elles incluent ce dépôt comme sous-module `core/`,
+figé sur un commit (CI, releases, F-Droid), ou le clone voisin `../myown-android-core` s'il existe
+(développement). Une release d'appli fige le sous-module sur le commit du clone voisin.
 
 ```kotlin
 // settings.gradle.kts de l'appli
@@ -34,7 +36,7 @@ Le catalogue de versions est partagé : une montée de version de Compose, Room,
 
 ## Construire et tester
 
-Pré-requis : JDK 17, SDK Android (plateforme 35, build-tools 35). `local.properties` contient `sdk.dir=…` (non versionné).
+Pré-requis : JDK 17, SDK Android (plateforme 36, build-tools 36). `local.properties` contient `sdk.dir=…` (non versionné).
 
 ```bash
 ./gradlew :dav:test
@@ -57,6 +59,13 @@ NC_URL=http://localhost:8080 NC_USER=test-android NC_APP=<mot de passe d'appli> 
 - **Tâche récurrente terminée** : une copie terminée est créée (historique) et la tâche passe à l'occurrence suivante. Option « répéter à partir de la réalisation » via `X-MYOWN-REPEAT-FROM:COMPLETION`.
 
 Le journal des étapes, des décisions et des problèmes rencontrés est dans [`docs/journal.md`](docs/journal.md).
+
+## Confidentialité et publication
+
+- [Politique de confidentialité](CONFIDENTIALITE.md) des quatre applis : aucune donnée collectée,
+  tout reste entre le téléphone et le serveur choisi.
+- [Publication](docs/publication.md) : clé de signature, réponses de la Play Console (sécurité des
+  données, autorisations), test fermé, F-Droid.
 
 ## Licence
 
