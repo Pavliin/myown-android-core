@@ -1,5 +1,6 @@
 package app.myown.core.android.util
 
+import app.myown.core.android.R
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -35,7 +36,7 @@ object Reminders {
 
     data class Reminder(val id: String, val atMillis: Long, val title: String, val text: String, val deepLink: String?)
 
-    fun ensureChannel(context: Context, name: String = "Rappels") {
+    fun ensureChannel(context: Context, name: String = tr(R.string.core_reminders)) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_HIGH)
             context.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
@@ -102,7 +103,7 @@ class ReminderReceiver : BroadcastReceiver() {
             "app.myown.REMINDER" -> Reminders.show(
                 context,
                 intent.getStringExtra("id") ?: "r",
-                intent.getStringExtra("title") ?: "Rappel",
+                intent.getStringExtra("title") ?: tr(R.string.core_reminder),
                 intent.getStringExtra("text") ?: "",
                 intent.getStringExtra("link"),
             )

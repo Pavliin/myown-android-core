@@ -1,5 +1,7 @@
 package app.myown.core.android.ui
 
+import app.myown.core.android.R
+import app.myown.core.android.util.tr
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -24,7 +26,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Sombre par défaut, comme demandé ; Clair et Système restent au choix dans les réglages. */
-enum class ThemeMode(val label: String) { DARK("Sombre"), LIGHT("Clair"), SYSTEM("Comme le téléphone") }
+enum class ThemeMode(private val labelRes: Int) {
+    DARK(R.string.core_dark), LIGHT(R.string.core_light), SYSTEM(R.string.core_same_as_phone);
+    val label: String get() = tr(labelRes)
+}
 
 /** Préférences d'affichage partagées par les écrans de réglages des trois applis. */
 class UiPrefs(context: Context) {

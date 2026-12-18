@@ -1,7 +1,8 @@
 # Procédure : créer les fiches dans la Play Console
 
 À dérouler une fois par appli. Les réponses imposées sont données telles quelles ; les textes
-viennent du dossier `fastlane/metadata/android/fr-FR/` de chaque dépôt. Les justifications et la
+viennent des dossiers `fastlane/metadata/android/fr-FR/` (français) et `en-US/` (anglais) de
+chaque dépôt. Les justifications et la
 « Sécurité des données » sont détaillées dans [publication.md](publication.md).
 
 Les libellés de la Console changent de temps en temps : se fier à l'intitulé de la section plus
@@ -107,6 +108,12 @@ Développer (croissance) → Présence sur le Play Store → **Fiche Play Store 
 
 Pas de vidéo, pas de captures tablette (facultatives). Enregistrer.
 
+Puis la **version anglaise** de la fiche : en haut de la page, **Gérer les traductions** →
+**Ajouter vos propres traductions** → **Anglais (États-Unis) – en-US** → Appliquer. Choisir
+« Anglais (États-Unis) » dans le sélecteur de langue de la fiche et remplir les mêmes champs depuis
+`fastlane/metadata/android/en-US/` (la bannière y est en anglais ; icône et captures sont les mêmes).
+Enregistrer.
+
 Puis **Paramètres du Store** (même menu) :
 
 - Catégorie : voir le tableau. Tags : 2 à 5 parmi ceux proposés (« Agenda », « Tâches »…).
@@ -142,7 +149,8 @@ remplir à l'étape 5.
      ceux de Play.
 4. **Importer** l'AAB `myown-<appli>-0.1.0.aab`. Nom de la release : `0.1.0` (proposé d'office).
    Notes de version : coller le contenu de `fastlane/metadata/android/fr-FR/changelogs/100.txt`
-   entre les balises `<fr-FR>` … `</fr-FR>`.
+   entre les balises `<fr-FR>` … `</fr-FR>`, puis celui de `en-US/changelogs/100.txt` entre
+   `<en-US>` … `</en-US>`.
 5. **Suivant** → corriger les éventuels avertissements → **Enregistrer** → **Envoyer pour examen**
    (Vue d'ensemble de la publication → Envoyer les modifications).
 6. Après validation (quelques heures à quelques jours), onglet **Testeurs** → **Copier le lien** :

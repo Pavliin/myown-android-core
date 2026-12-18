@@ -1,5 +1,6 @@
 package app.myown.core.nextcloud
 
+import app.myown.core.text.msg
 import app.myown.core.dav.DavClient
 import app.myown.core.dav.DavException
 import app.myown.core.dav.NcAccount
@@ -43,7 +44,7 @@ class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, userAg
         val url = normalizeServer(serverUrl).toHttpUrl().newBuilder().addPathSegments("index.php/login/v2").build()
         val req = Request.Builder().url(url).post(FormBody.Builder().build()).header("User-Agent", userAgent).build()
         http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw DavException(r.code, "Login Flow indisponible")
+            if (!r.isSuccessful) throw DavException(r.code, msg("Login Flow indisponible", "Login Flow unavailable"))
             val o = json.parseToJsonElement(r.body!!.string()).jsonObject
             val poll = o["poll"]!!.jsonObject
             Start(o.str("login")!!, poll.str("endpoint")!!, poll.str("token")!!)
@@ -66,7 +67,7 @@ class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, userAg
             }
             delay(2000)
         }
-        throw IOException("Connexion expirée")
+        throw IOException(msg("Connexion expirée", "Sign-in timed out"))
     }
 
     companion object {

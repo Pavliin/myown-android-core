@@ -1,5 +1,7 @@
 package app.myown.core.android.ui
 
+import app.myown.core.android.util.tr
+import app.myown.core.android.R
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -102,12 +104,12 @@ fun SettingsScreen(
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Réglages") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+            title = { Text(tr(R.string.core_settings)) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.core_back)) } },
         )
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState())) {
-            SectionHeader("Apparence")
+            SectionHeader(tr(R.string.core_appearance))
             ThemeMode.entries.forEach { m ->
                 Row(
                     Modifier.fillMaxWidth().selectable(theme == m, role = Role.RadioButton) { prefs.setTheme(m) }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -120,15 +122,15 @@ fun SettingsScreen(
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 ListItem(
-                    headlineContent = { Text("Couleurs du téléphone") },
-                    supportingContent = { Text("Reprend les couleurs de votre fond d'écran (Material You)") },
+                    headlineContent = { Text(tr(R.string.core_phone_colours)) },
+                    supportingContent = { Text(tr(R.string.core_uses_the_colours_of_your_wallpaper_mater)) },
                     trailingContent = { Switch(checked = dynamic, onCheckedChange = prefs::setDynamic) },
                     modifier = Modifier.clickable { prefs.setDynamic(!dynamic) },
                 )
             }
             extra()
             HorizontalDivider(Modifier.padding(top = 12.dp))
-            SectionHeader("Compte")
+            SectionHeader(tr(R.string.core_account))
             account?.let { a ->
                 ListItem(
                     headlineContent = { Text(a.displayName) },
@@ -136,12 +138,12 @@ fun SettingsScreen(
                 )
             }
             ListItem(
-                headlineContent = { Text("Se déconnecter", color = MaterialTheme.colorScheme.error) },
+                headlineContent = { Text(tr(R.string.core_sign_out), color = MaterialTheme.colorScheme.error) },
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = MaterialTheme.colorScheme.error) },
                 modifier = Modifier.clickable { confirmLogout = true },
             )
             Text(
-                "Version $appVersion · logiciel libre AGPL-3.0",
+                tr(R.string.core_version_x_free_software_agpl_3_0, appVersion),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(16.dp),
@@ -151,10 +153,10 @@ fun SettingsScreen(
     if (confirmLogout) {
         AlertDialog(
             onDismissRequest = { confirmLogout = false },
-            title = { Text("Se déconnecter ?") },
-            text = { Text("Les données en cache sur ce téléphone seront effacées. Rien n'est supprimé sur le serveur ; les modifications pas encore envoyées seront perdues.") },
-            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text("Se déconnecter") } },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text("Annuler") } },
+            title = { Text(tr(R.string.core_sign_out_2)) },
+            text = { Text(tr(R.string.core_data_cached_on_this_phone_will_be_erased)) },
+            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text(tr(R.string.core_sign_out)) } },
+            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(tr(R.string.core_cancel)) } },
         )
     }
 }

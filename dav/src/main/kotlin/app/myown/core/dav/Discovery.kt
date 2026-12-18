@@ -1,5 +1,6 @@
 package app.myown.core.dav
 
+import app.myown.core.text.msg
 import kotlinx.coroutines.CancellationException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -52,15 +53,15 @@ object DavDiscovery {
                 if (last == null) last = e
             }
         }
-        throw last ?: IOException("Aucun service ${service.wellKnown.uppercase()} trouvé à cette adresse")
+        throw last ?: IOException(msg("Aucun service ${service.wellKnown.uppercase()} trouvé à cette adresse", "No ${service.wellKnown.uppercase()} service found at this address"))
     }
 
     suspend fun home(dav: DavClient, service: Service): HttpUrl {
         val p = principal(dav, service)
         val h = dav.propfind(p.url, 0, propfindHome(service)).responses.firstOrNull()
         val href = h?.prop(service.homeNs, service.homeProp)?.childElements(Ns.DAV, "href")?.firstOrNull()?.textContent?.trim()
-            ?: throw IOException("Le serveur n'indique pas où sont les ${if (service == Service.CALDAV) "agendas" else "carnets d'adresses"}")
-        return p.url.resolve(href) ?: throw IOException("URL invalide : $href")
+            ?: throw IOException(if (service == Service.CALDAV) msg("Le serveur n'indique pas où sont les agendas", "The server does not say where the calendars are") else msg("Le serveur n'indique pas où sont les carnets d'adresses", "The server does not say where the address books are"))
+        return p.url.resolve(href) ?: throw IOException(msg("URL invalide : $href", "Invalid URL: $href"))
     }
 
     private const val PROPFIND_PRINCIPAL =

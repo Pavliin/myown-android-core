@@ -16,11 +16,14 @@ data class AddressBookInfo(
      */
     val isSystem: Boolean,
 ) {
-    /** Nom à afficher, en français pour les carnets générés. */
-    val label: String get() = when {
-        url.contains("z-server-generated--system") -> "Comptes de l'instance"
-        url.contains("contactsinteraction--recent") -> "Contactés récemment"
-        else -> displayName
+    /** Nom à afficher, traduit pour les carnets générés (français ou anglais, selon la langue courante). */
+    val label: String get() {
+        val fr = java.util.Locale.getDefault().language == "fr"
+        return when {
+            url.contains("z-server-generated--system") -> if (fr) "Comptes de l'instance" else "Server accounts"
+            url.contains("contactsinteraction--recent") -> if (fr) "Contactés récemment" else "Recently contacted"
+            else -> displayName
+        }
     }
 }
 

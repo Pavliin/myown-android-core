@@ -1,5 +1,7 @@
 package app.myown.core.android.ui
 
+import app.myown.core.android.util.tr
+import app.myown.core.android.R
 import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
@@ -39,9 +41,9 @@ fun ExactAlarmSetting() {
     if (allowed) return
     ListItem(
         leadingContent = { Icon(Icons.Outlined.Alarm, null, tint = MaterialTheme.colorScheme.primary) },
-        headlineContent = { Text("Rappels à l'heure exacte") },
+        headlineContent = { Text(tr(R.string.core_reminders_at_the_exact_time)) },
         supportingContent = {
-            Text("Autorisez « Alarmes et rappels » pour que les rappels sonnent à la minute près. Sans cette autorisation, ils peuvent arriver avec quelques minutes de retard.")
+            Text(tr(R.string.core_allow_alarms_reminders_so_reminders_ring))
         },
         modifier = Modifier.clickable {
             context.startActivity(

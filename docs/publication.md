@@ -6,8 +6,10 @@ de donnée : la fiche doit dire exactement ce que fait l'appli.
 
 ## Ce qui est déjà prêt dans chaque dépôt
 
-- Textes de la fiche, icône 512 px, bannière 1024×500 et notes de version :
-  `fastlane/metadata/android/fr-FR/` (lus tels quels par F-Droid, à copier dans la Play Console).
+- Textes de la fiche, icône 512 px, bannière 1024×500 et notes de version, en français et en
+  anglais : `fastlane/metadata/android/fr-FR/` et `en-US/` (lus tels quels par F-Droid, à copier
+  dans la Play Console). Les notes de version des deux langues viennent du CHANGELOG (section
+  « Non publié », l'anglais après une ligne `<!-- en -->`).
   Captures d'écran à ajouter dans `images/phoneScreenshots/` (2 au moins pour Play).
 - `scripts/release.sh X.Y.Z` puis `git push origin master vX.Y.Z` : le workflow « Release »
   produit l'APK signé (GitHub Release) et l'AAB pour Play (artefact du workflow, 90 jours).

@@ -1,5 +1,6 @@
 package app.myown.core.dav
 
+import app.myown.core.text.msg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -70,7 +71,7 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
         }
         .build()
 
-    fun resolve(href: String): HttpUrl = account.base.resolve(href) ?: throw IOException("URL invalide : $href")
+    fun resolve(href: String): HttpUrl = account.base.resolve(href) ?: throw IOException(msg("URL invalide : $href", "Invalid URL: $href"))
 
     suspend fun propfind(url: HttpUrl, depth: Int, body: String, headers: Map<String, String> = emptyMap()): Multistatus =
         multistatus(request(url, "PROPFIND", body, depth, headers))

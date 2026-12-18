@@ -1,5 +1,6 @@
 package app.myown.core.ical
 
+import app.myown.core.text.msg
 /**
  * Modèle iCalendar (RFC 5545) volontairement minimal et **fidèle** : chaque propriété est gardée
  * telle quelle (nom, paramètres, valeur brute), y compris celles qu'on ne connaît pas. On ne
@@ -158,7 +159,7 @@ object ICalParser {
                 else -> stack.lastOrNull()?.properties?.add(prop)
             }
         }
-        return root ?: throw ParseException("Aucun composant iCalendar")
+        return root ?: throw ParseException(msg("Aucun composant iCalendar", "No iCalendar component"))
     }
 
     internal fun unfold(text: String): List<String> {

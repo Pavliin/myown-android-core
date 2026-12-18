@@ -1,5 +1,8 @@
 package app.myown.core.android.ui
 
+import app.myown.core.android.util.Tr
+import app.myown.core.android.util.tr
+import app.myown.core.android.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,7 +70,7 @@ fun DatePickerModal(initial: LocalDate?, onDismiss: () -> Unit, onPick: (LocalDa
                 onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.core_cancel)) } },
     ) { DatePicker(state) }
 }
 
@@ -79,7 +82,7 @@ fun TimePickerModal(initial: LocalTime?, onDismiss: () -> Unit, onPick: (LocalTi
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = { onPick(LocalTime.of(state.hour, state.minute)); onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.core_cancel)) } },
         text = { TimePicker(state) },
     )
 }
@@ -95,12 +98,12 @@ private data class Preset(val label: String, val rule: RRule?)
 fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, onPick: (RRule?) -> Unit) {
     val dow = start.dayOfWeek
     val presets = listOf(
-        Preset("Ne se répète pas", null),
-        Preset("Tous les jours", RRule(RRule.Freq.DAILY)),
-        Preset("Tous les jours ouvrés", RRule(RRule.Freq.WEEKLY, byDay = DayOfWeek.entries.take(5).map { RRule.WeekdayNum(0, it) })),
-        Preset("Toutes les semaines (${Dates.weekdayShort(dow).lowercase()}.)", RRule(RRule.Freq.WEEKLY, byDay = listOf(RRule.WeekdayNum(0, dow)))),
-        Preset("Tous les mois (le ${start.dayOfMonth})", RRule(RRule.Freq.MONTHLY)),
-        Preset("Tous les ans (le ${start.dayOfMonth}/${start.monthValue})", RRule(RRule.Freq.YEARLY)),
+        Preset(tr(R.string.core_does_not_repeat), null),
+        Preset(tr(R.string.core_every_day), RRule(RRule.Freq.DAILY)),
+        Preset(tr(R.string.core_every_weekday), RRule(RRule.Freq.WEEKLY, byDay = DayOfWeek.entries.take(5).map { RRule.WeekdayNum(0, it) })),
+        Preset(tr(R.string.core_every_week_x, Dates.weekdayShort(dow).let { if (Tr.french) it.lowercase() else it }), RRule(RRule.Freq.WEEKLY, byDay = listOf(RRule.WeekdayNum(0, dow)))),
+        Preset(tr(R.string.core_every_month_on_the_x, start.dayOfMonth), RRule(RRule.Freq.MONTHLY)),
+        Preset(tr(R.string.core_every_year_on_x_x, start.dayOfMonth, start.monthValue), RRule(RRule.Freq.YEARLY)),
     )
     var custom by remember { mutableStateOf(current != null && presets.none { it.rule == current }) }
     var freq by remember { mutableStateOf(current?.freq?.takeIf { it >= RRule.Freq.DAILY } ?: RRule.Freq.WEEKLY) }
@@ -122,9 +125,9 @@ fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, o
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Répétition") },
+        title = { Text(tr(R.string.core_repeat)) },
         confirmButton = { if (custom) TextButton(onClick = { onPick(customRule()); onDismiss() }) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.core_cancel)) } },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 presets.forEach { p ->
@@ -143,12 +146,12 @@ fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, o
                 ) {
                     RadioButton(custom, onClick = null)
                     Spacer(Modifier.width(12.dp))
-                    Text("Personnalisée…")
+                    Text(tr(R.string.core_custom))
                 }
                 if (custom) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Tous les")
+                        Text(tr(R.string.core_every))
                         OutlinedTextField(interval, { interval = it.filter(Char::isDigit).take(3) }, Modifier.width(72.dp), singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         var open by remember { mutableStateOf(false) }
@@ -170,8 +173,8 @@ fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, o
                             }
                         }
                     }
-                    Text("Fin", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-                    listOf("Jamais", "Le", "Après").forEachIndexed { i, label ->
+                    Text(tr(R.string.core_ends), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
+                    listOf(tr(R.string.core_never), tr(R.string.core_on), tr(R.string.core_after)).forEachIndexed { i, label ->
                         Row(Modifier.fillMaxWidth().selectable(endMode == i, role = Role.RadioButton) { endMode = i }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(endMode == i, onClick = null)
                             Spacer(Modifier.width(12.dp))
@@ -181,7 +184,7 @@ fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, o
                             if (i == 2) {
                                 OutlinedTextField(count, { count = it.filter(Char::isDigit).take(3); endMode = 2 }, Modifier.width(72.dp), singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                                Text(" fois")
+                                Text(tr(R.string.core_times))
                             }
                         }
                     }
@@ -193,8 +196,9 @@ fun RecurrenceDialog(current: RRule?, start: LocalDate, onDismiss: () -> Unit, o
     if (pickUntil) DatePickerModal(until, { pickUntil = false }) { until = it }
 }
 
-private val FREQ_LABELS = linkedMapOf(
-    RRule.Freq.DAILY to "jours", RRule.Freq.WEEKLY to "semaines", RRule.Freq.MONTHLY to "mois", RRule.Freq.YEARLY to "ans",
+private val FREQ_LABELS get() = linkedMapOf(
+    RRule.Freq.DAILY to tr(R.string.core_freq_days), RRule.Freq.WEEKLY to tr(R.string.core_freq_weeks),
+    RRule.Freq.MONTHLY to tr(R.string.core_freq_months), RRule.Freq.YEARLY to tr(R.string.core_freq_years),
 )
 
-fun describeRule(r: RRule?): String = r?.let(RRuleText::describe) ?: "Ne se répète pas"
+fun describeRule(r: RRule?): String = r?.let { RRuleText.describe(it, Tr.french) } ?: tr(R.string.core_does_not_repeat)

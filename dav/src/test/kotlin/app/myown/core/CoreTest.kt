@@ -251,6 +251,40 @@ class QuickAddTest {
         assertEquals(LocalDate.of(2027, 1, 5), app.myown.core.text.QuickAdd.parse("Impôts d'ici 5/1", today).date)
         assertEquals("Lait", app.myown.core.text.QuickAdd.parse("lait", today).title)
     }
+
+    private fun en(s: String, monthFirst: Boolean = false) =
+        app.myown.core.text.QuickAdd.parse(s, today, app.myown.core.text.QuickAdd.Lang.EN, monthFirst)
+
+    @Test fun english() {
+        en("call Paul tomorrow 2:30pm").let {
+            assertEquals("Call Paul", it.title)
+            assertEquals(LocalDate.of(2026, 12, 17), it.date)
+            assertEquals(java.time.LocalTime.of(14, 30), it.time)
+        }
+        en("Report by friday !! #work").let {
+            assertEquals("Report", it.title)
+            assertEquals(LocalDate.of(2026, 12, 18), it.date)
+            assertEquals(app.myown.core.text.QuickAdd.Kind.DEADLINE, it.kind)
+            assertEquals(5, it.priority)
+            assertEquals(listOf("work"), it.tags)
+        }
+        en("Take out the bins every monday").let {
+            assertEquals("Take out the bins", it.title)
+            assertEquals(LocalDate.of(2026, 12, 21), it.date)
+            assertEquals("FREQ=WEEKLY;BYDAY=MO", it.rrule!!.format())
+        }
+        assertEquals(java.time.LocalTime.of(9, 0), en("Dentist monday at 9am").time)
+        assertEquals(java.time.LocalTime.of(0, 15), en("Wake 12:15am").time)
+        assertEquals(LocalDate.of(2026, 12, 24), en("Presents on December 24").date)
+        assertEquals(LocalDate.of(2026, 12, 24), en("Presents 24 Dec").date)
+        assertEquals(LocalDate.of(2027, 1, 5), en("Taxes by 5/1").date)
+        assertEquals(LocalDate.of(2027, 5, 1), en("Taxes by 5/1", monthFirst = true).date)
+        assertEquals(LocalDate.of(2026, 12, 30), en("Party in 2 weeks").date)
+        assertEquals(LocalDate.of(2026, 12, 24), en("Gift due the 24th").date)
+        assertEquals(app.myown.core.text.QuickAdd.Kind.DEADLINE, en("Gift due the 24th").kind)
+        assertEquals("Milk", en("milk").title)
+        assertEquals("Fix the boiler", en("fix the boiler").title)
+    }
 }
 
 class ICalMergeTest {

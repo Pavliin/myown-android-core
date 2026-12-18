@@ -1,5 +1,7 @@
 package app.myown.core.android.auth
 
+import app.myown.core.android.util.tr
+import app.myown.core.android.R
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -119,7 +121,7 @@ fun LoginScreen(
                 last = e
             }
         }
-        throw last ?: IOException("Aucun service $otherServers trouvé à cette adresse")
+        throw last ?: IOException(tr(R.string.core_no_x_service_found_at_this_address, otherServers))
     }
 
     fun manual() {
@@ -150,7 +152,7 @@ fun LoginScreen(
                 if (otherServers != null && pendingUrl == null && e is DavException && e.code in setOf(401, 403, 404, 405)) {
                     // Pas de Login Flow : ce n'est pas un Nextcloud, on propose l'identifiant et le mot de passe.
                     advanced = true
-                    error = "Ce serveur n'est pas un Nextcloud : connectez-vous avec votre identifiant et votre mot de passe, ci-dessous."
+                    error = tr(R.string.core_this_server_is_not_a_nextcloud_sign_in_w)
                 } else {
                     error = describe(e)
                 }
@@ -173,8 +175,8 @@ fun LoginScreen(
                 Text(appName, style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (otherServers == null) "Connectez-vous à votre Nextcloud. La connexion se fait dans le navigateur ; l'appli ne voit jamais votre mot de passe."
-                    else "Connectez-vous à votre Nextcloud ou à tout autre serveur $otherServers. Avec Nextcloud, la connexion se fait dans le navigateur ; l'appli ne voit jamais votre mot de passe.",
+                    if (otherServers == null) tr(R.string.core_sign_in_to_your_nextcloud_you_sign_in_in)
+                    else tr(R.string.core_sign_in_to_your_nextcloud_or_any_other_x, otherServers),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -183,7 +185,7 @@ fun LoginScreen(
                 OutlinedTextField(
                     value = server,
                     onValueChange = { server = it.trim() },
-                    label = { Text("Adresse du serveur") },
+                    label = { Text(tr(R.string.core_server_address)) },
                     placeholder = { Text(if (otherServers == null) "nextcloud.exemple.fr" else "cloud.exemple.fr") },
                     leadingIcon = { Icon(Icons.Outlined.Cloud, null) },
                     singleLine = true,
@@ -194,27 +196,26 @@ fun LoginScreen(
                 Spacer(Modifier.height(16.dp))
                 if (!busy) {
                     Button(onClick = ::startFlow, enabled = server.isNotBlank(), modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        Text("Se connecter")
+                        Text(tr(R.string.core_sign_in))
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.size(12.dp))
-                        Text("En attente de la connexion dans le navigateur…")
+                        Text(tr(R.string.core_waiting_for_sign_in_in_the_browser))
                     }
                     // Les pages de Nextcloud ne guident pas : deux écrans avant le SSO, en anglais parfois.
                     Text(
-                        "Dans le navigateur : « Se connecter » (Log in), puis le bouton de connexion de votre organisation " +
-                            "(par exemple « Se connecter avec authentik ») plutôt que le formulaire, et enfin « Autoriser l'accès » (Grant access).",
+                        tr(R.string.core_in_the_browser_log_in_then_your_organisa),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                     pendingUrl?.let { url ->
                         Row {
-                            TextButton(onClick = { openBrowser(context, url) }) { Text("Rouvrir") }
-                            TextButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text("Copier le lien") }
-                            TextButton(onClick = { job?.cancel(); busy = false }) { Text("Annuler") }
+                            TextButton(onClick = { openBrowser(context, url) }) { Text(tr(R.string.core_reopen)) }
+                            TextButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text(tr(R.string.core_copy_link)) }
+                            TextButton(onClick = { job?.cancel(); busy = false }) { Text(tr(R.string.core_cancel)) }
                         }
                     }
                 }
@@ -226,19 +227,19 @@ fun LoginScreen(
                 TextButton(onClick = { advanced = !advanced }) {
                     Text(
                         when {
-                            advanced -> "Masquer la connexion manuelle"
-                            otherServers == null -> "Connexion avec un mot de passe d'application"
-                            else -> "Autre serveur, ou connexion par mot de passe"
+                            advanced -> tr(R.string.core_hide_manual_sign_in)
+                            otherServers == null -> tr(R.string.core_sign_in_with_an_app_password)
+                            else -> tr(R.string.core_other_server_or_sign_in_with_a_password)
                         },
                     )
                 }
                 AnimatedVisibility(advanced) {
                     Column {
-                        OutlinedTextField(login, { login = it.trim() }, label = { Text("Identifiant") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(login, { login = it.trim() }, label = { Text(tr(R.string.core_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             appPassword, { appPassword = it.trim() },
-                            label = { Text(if (otherServers == null) "Mot de passe d'application" else "Mot de passe") },
+                            label = { Text(if (otherServers == null) tr(R.string.core_app_password) else tr(R.string.core_password)) },
                             singleLine = true,
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
@@ -246,10 +247,8 @@ fun LoginScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            if (otherServers == null) "À créer dans Nextcloud : Paramètres personnels → Sécurité → Créer un mot de passe d'application."
-                            else "Nextcloud : de préférence un mot de passe d'application (Paramètres personnels → Sécurité). " +
-                                "Autre serveur : votre mot de passe, ou un mot de passe d'application si le serveur en propose. " +
-                                "Il est gardé chiffré sur le téléphone. Adresse : celle du serveur, ou son adresse CalDAV/CardDAV complète.",
+                            if (otherServers == null) tr(R.string.core_create_one_in_nextcloud_personal_setting)
+                            else tr(R.string.core_nextcloud_preferably_an_app_password_per),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 8.dp),
@@ -258,7 +257,7 @@ fun LoginScreen(
                             enabled = !busy && server.isNotBlank() && login.isNotBlank() && appPassword.isNotBlank(),
                             onClick = { manual() },
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Se connecter manuellement") }
+                        ) { Text(tr(R.string.core_sign_in_manually)) }
                     }
                 }
             }
@@ -281,14 +280,14 @@ private fun openBrowser(context: Context, url: String) {
 
 /** Message d'erreur lisible, sans jargon. */
 fun describe(e: Throwable): String = when (e) {
-    is UnknownHostException -> "Serveur introuvable. Vérifiez l'adresse et la connexion."
-    is SSLException -> "Connexion sécurisée impossible (certificat refusé)."
+    is UnknownHostException -> tr(R.string.core_server_not_found_check_the_address_and_y)
+    is SSLException -> tr(R.string.core_secure_connection_failed_certificate_rej)
     is DavException -> when (e.code) {
-        401 -> "Identifiants refusés."
-        403 -> "Accès refusé par le serveur."
-        404 -> "Ce serveur ne semble pas être un Nextcloud."
-        else -> "Le serveur a répondu une erreur (${e.code})."
+        401 -> tr(R.string.core_credentials_rejected)
+        403 -> tr(R.string.core_access_denied_by_the_server)
+        404 -> tr(R.string.core_this_server_does_not_seem_to_be_a_nextcl)
+        else -> tr(R.string.core_the_server_returned_an_error_x, e.code)
     }
-    is IOException -> "Problème réseau : ${e.message ?: "connexion impossible"}"
-    else -> e.message ?: "Erreur inattendue"
+    is IOException -> tr(R.string.core_network_problem_x, e.message ?: tr(R.string.core_connection_failed))
+    else -> e.message ?: tr(R.string.core_unexpected_error)
 }

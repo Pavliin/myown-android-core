@@ -1,5 +1,6 @@
 package app.myown.core.vcard
 
+import app.myown.core.text.msg
 import app.myown.core.ical.ICalComponent
 import app.myown.core.ical.ICalParser
 import app.myown.core.ical.ICalProperty
@@ -98,7 +99,7 @@ object VCard {
 
     fun parse(text: String): ICalComponent {
         val root = ICalParser.parse(text)
-        return if (root.name == "VCARD") root else root.child("VCARD") ?: throw ICalParser.ParseException("Pas de VCARD")
+        return if (root.name == "VCARD") root else root.child("VCARD") ?: throw ICalParser.ParseException(msg("Pas de VCARD", "No VCARD"))
     }
 
     fun read(text: String): Contact = read(parse(text))
