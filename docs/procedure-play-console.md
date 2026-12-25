@@ -28,12 +28,16 @@ Communes aux quatre :
 - Clé de signature : `~/.local/share/myown-release/myown-release.p12`, alias `myown`, mot de passe
   dans `mot-de-passe.txt` du même dossier.
 
+Version à publier : `X.Y.Z` désigne partout la dernière version publiée de l'appli, `<code>` son
+`versionCode` (`X × 10000 + Y × 100 + Z`). Exemple : pour la 0.2.0, étiquette `v0.2.0` et notes de
+version `200.txt`.
+
 ## 0. Avant de commencer (une fois)
 
 1. Sauvegarder le dossier `~/.local/share/myown-release/` (clé + mot de passe) dans Vaultwarden
    (pièce jointe d'une entrée « Clé de publication Android MyOwn ») et sur la clé USB de secours.
 2. Récupérer le fichier `.aab` de la release : dépôt GitHub → Actions → workflow « Release » de
-   l'étiquette `v0.1.0` → artefact `myown-<appli>-v0.1.0-play` (à dézipper).
+   l'étiquette `vX.Y.Z` → artefact `myown-<appli>-vX.Y.Z-play` (à dézipper).
 3. Télécharger l'outil PEPK (lien donné à l'étape 5.3) une fois pour toutes.
 
 ## 1. Créer l'appli
@@ -147,9 +151,9 @@ remplir à l'étape 5.
    - Ne **pas** ajouter de clé d'importation distincte : la même clé sert à signer les envois.
    - Raison : la même clé signe les APK des GitHub Releases, qui restent ainsi interchangeables avec
      ceux de Play.
-4. **Importer** l'AAB `myown-<appli>-0.1.0.aab`. Nom de la release : `0.1.0` (proposé d'office).
-   Notes de version : coller le contenu de `fastlane/metadata/android/fr-FR/changelogs/100.txt`
-   entre les balises `<fr-FR>` … `</fr-FR>`, puis celui de `en-US/changelogs/100.txt` entre
+4. **Importer** l'AAB `myown-<appli>-X.Y.Z.aab`. Nom de la release : `X.Y.Z` (proposé d'office).
+   Notes de version : coller le contenu de `fastlane/metadata/android/fr-FR/changelogs/<code>.txt`
+   entre les balises `<fr-FR>` … `</fr-FR>`, puis celui de `en-US/changelogs/<code>.txt` entre
    `<en-US>` … `</en-US>`.
 5. **Suivant** → corriger les éventuels avertissements → **Enregistrer** → **Envoyer pour examen**
    (Vue d'ensemble de la publication → Envoyer les modifications).
