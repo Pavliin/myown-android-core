@@ -78,19 +78,8 @@ class CalDavClient(val dav: DavClient) {
      * (expiré), on refait une synchro complète et [SyncResult.fullResync] le signale.
      */
     suspend fun sync(calendarUrl: String, token: String?): SyncResult {
-        val url = dav.resolve(calendarUrl)
-        val ms = try {
-            dav.report(url, 1, syncCollection(token))
-        } catch (e: DavException) {
-            if (token != null && (e.code == 403 || e.code == 409 || e.code == 400 || e.code == 507)) {
-                return sync(calendarUrl, null).let { SyncResult(it.changed, it.deletedHrefs, it.newToken, true) }
-            }
-            throw e
-        }
-        val deleted = ms.responses.filter { it.status == 404 }.map { it.href }
-        val changed = ms.responses.filter { it.status != 404 && it.href.endsWith(".ics") }
-        val objects = multiget(calendarUrl, changed.map { it.href })
-        return SyncResult(objects, deleted, ms.syncToken, token == null)
+        val c = dav.syncCollection(dav.resolve(calendarUrl), token)
+        return SyncResult(multiget(calendarUrl, c.changed.filter { it.endsWith(".ics") }), c.deleted, c.newToken, c.full)
     }
 
     /**
@@ -168,8 +157,5 @@ class CalDavClient(val dav: DavClient) {
   <d:current-user-privilege-set/><oc:owner-principal/><nc:owner-displayname/>
  </d:prop>
 </d:propfind>"""
-
-        fun syncCollection(token: String?) = """<?xml version="1.0" encoding="utf-8"?>
-<d:sync-collection xmlns:d="DAV:"><d:sync-token>${token?.xmlEscape() ?: ""}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"""
     }
 }

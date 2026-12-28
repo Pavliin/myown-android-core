@@ -79,6 +79,42 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
     suspend fun report(url: HttpUrl, depth: Int, body: String): Multistatus =
         multistatus(request(url, "REPORT", body, depth))
 
+    /** Hrefs changés et supprimés depuis un jeton, avant téléchargement des objets. */
+    internal class CollectionChanges(val changed: List<String>, val deleted: List<String>, val newToken: String?, val full: Boolean)
+
+    /**
+     * `sync-collection` (RFC 6578) jusqu'au bout : un serveur peut tronquer sa réponse et le signaler
+     * par un statut 507 sur la collection ; on redemande alors la suite avec le nouveau jeton.
+     * [token] null ou refusé par le serveur (expiré) = tout le contenu, signalé par `full`.
+     */
+    internal suspend fun syncCollection(url: HttpUrl, token: String?): CollectionChanges {
+        // Le dernier état connu d'un objet l'emporte : changé dans un morceau, supprimé dans le suivant.
+        val deletedByHref = LinkedHashMap<String, Boolean>()
+        val seen = mutableSetOf(token)
+        var current = token
+        while (true) {
+            val ms = try {
+                report(url, 1, syncCollectionBody(current))
+            } catch (e: DavException) {
+                if (token != null && e.code in setOf(400, 403, 409, 507)) return syncCollection(url, null)
+                throw e
+            }
+            var truncated = false
+            for (r in ms.responses) {
+                if (r.status == 507 && isSame(url, r.href)) truncated = true
+                else { deletedByHref.remove(r.href); deletedByHref[r.href] = r.status == 404 }
+            }
+            current = ms.syncToken
+            // Sans nouveau jeton, la suite serait la même réponse : on s'arrête là.
+            if (!truncated || current == null || !seen.add(current)) break
+        }
+        val (deleted, changed) = deletedByHref.entries.partition { it.value }
+        return CollectionChanges(changed.map { it.key }, deleted.map { it.key }, current, token == null)
+    }
+
+    private fun isSame(url: HttpUrl, href: String) =
+        url.resolve(href)?.encodedPath?.trimEnd('/') == url.encodedPath.trimEnd('/')
+
     suspend fun get(url: HttpUrl): Pair<String, String?> = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
             check(r)
@@ -143,6 +179,9 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
                 .followRedirects(true)
                 .build()
         }
+
+        private fun syncCollectionBody(token: String?) = """<?xml version="1.0" encoding="utf-8"?>
+<d:sync-collection xmlns:d="DAV:"><d:sync-token>${token?.xmlEscape() ?: ""}</d:sync-token><d:sync-level>1</d:sync-level><d:prop><d:getetag/></d:prop></d:sync-collection>"""
 
         fun multistatus(xml: String): Multistatus {
             val doc = dbf.get().newDocumentBuilder().parse(xml.byteInputStream())

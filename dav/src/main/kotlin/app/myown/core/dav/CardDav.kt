@@ -83,18 +83,8 @@ class CardDavClient(val dav: DavClient) {
 
     /** Synchro différentielle ; [token] null ou refusé par le serveur = tout le carnet. */
     suspend fun sync(bookUrl: String, token: String?): SyncResult {
-        val url = dav.resolve(bookUrl)
-        val ms = try {
-            dav.report(url, 1, CalDavClient.syncCollection(token))
-        } catch (e: DavException) {
-            if (token != null && (e.code == 403 || e.code == 409 || e.code == 400 || e.code == 507)) {
-                return sync(bookUrl, null).let { SyncResult(it.changed, it.deletedHrefs, it.newToken, true) }
-            }
-            throw e
-        }
-        val deleted = ms.responses.filter { it.status == 404 }.map { it.href }
-        val changed = ms.responses.filter { it.status != 404 && it.href.endsWith(".vcf") }
-        return SyncResult(multiget(bookUrl, changed.map { it.href }), deleted, ms.syncToken, token == null)
+        val c = dav.syncCollection(dav.resolve(bookUrl), token)
+        return SyncResult(multiget(bookUrl, c.changed.filter { it.endsWith(".vcf") }), c.deleted, c.newToken, c.full)
     }
 
     suspend fun multiget(bookUrl: String, hrefs: List<String>): List<CalendarObject> {
