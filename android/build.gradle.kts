@@ -18,6 +18,10 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 }
+// Tests unitaires en debug seulement : sinon, le Lint release de chaque appli télécharge Robolectric.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
 kotlin { jvmToolchain(17) }
 
 dependencies {
