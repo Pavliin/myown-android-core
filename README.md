@@ -6,6 +6,33 @@ Bibliothèque commune des applis Android MyOwn : **Agenda**, **Tâches**, **Note
 
 Les applis sont conçues d'abord pour Nextcloud, dans le cadre de [MyOwn](https://github.com/Pavliin/MyOwn). Agenda, Tâches et Contacts fonctionnent avec tout serveur CalDAV/CardDAV standard (testées avec Nextcloud et Radicale) ; Notes dépend de Nextcloud.
 
+## Où installer les applis et changer de source
+
+| Source | Disponible aujourd'hui ? | Signature | Mise à jour possible par-dessus |
+|---|---|---|---|
+| **GitHub Releases** ([Agenda](https://github.com/Pavliin/myown-agenda/releases), [Tâches](https://github.com/Pavliin/myown-taches/releases), [Notes](https://github.com/Pavliin/myown-notes/releases), [Contacts](https://github.com/Pavliin/myown-contacts/releases)) | **Oui** : APK à télécharger | Clé de publication MyOwn | Google Play |
+| **Google Play** | **Pas encore** : publication en préparation | Clé de publication MyOwn (la même) | GitHub Releases |
+| **F-Droid** | **Pas encore** | Clé de F-Droid | Aucune autre source |
+
+- **Entre GitHub et Google Play**, il n'y a rien à désinstaller : la clé est la même. Il suffit que la
+  version installée ensuite soit au moins aussi récente.
+- **Vers F-Droid, ou depuis F-Droid**, Android refuse la mise à jour, car la clé est différente. Il faut
+  désinstaller l'appli, en suivant les étapes ci-dessous.
+
+> **⚠️ Synchroniser avant de désinstaller.** La désinstallation efface la copie gardée sur le téléphone.
+> Une modification qui n'est pas encore partie vers le serveur serait perdue.
+
+1. **Synchroniser et vérifier sur le serveur** : avec une connexion internet, ouvrir l'appli, lancer une
+   synchronisation, puis vérifier dans Nextcloud (ou sur votre serveur) que les dernières modifications
+   y sont.
+2. **Désinstaller** l'appli.
+3. **Installer** l'appli depuis la nouvelle source.
+4. **Se reconnecter** au serveur : les données reviennent à la première synchronisation.
+
+La désinstallation efface aussi les identifiants et les **réglages de l'appli**, qui sont à refaire. Pour
+**Contacts**, les contacts du compte « MyOwn » disparaissent du téléphone jusqu'à la nouvelle
+synchronisation ; ils restent sur le serveur.
+
 ## Contenu
 
 | Module | Rôle |
