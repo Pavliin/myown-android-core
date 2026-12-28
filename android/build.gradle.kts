@@ -14,6 +14,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 kotlin { jvmToolchain(17) }
 
@@ -32,4 +35,7 @@ dependencies {
     implementation(libs.androidx.browser)
     api(libs.work.runtime)
     debugApi(libs.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
