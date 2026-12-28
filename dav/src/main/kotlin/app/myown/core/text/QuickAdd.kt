@@ -35,11 +35,14 @@ object QuickAdd {
         }
     }
 
+    private val WORKDAYS = DayOfWeek.entries.filter { it <= DayOfWeek.FRIDAY }
+
     private class Vocab(
         val weekdays: Map<String, DayOfWeek>,
         val months: List<List<String>>,
         val deadline: Regex,
         val recurrence: Regex,
+        val workdays: Regex,
         val time: Regex,
         val relative: Regex,
         val relativeDays: Map<String, Long>,
@@ -59,6 +62,7 @@ object QuickAdd {
             weekdays = days,
             months = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre").map { listOf(it) },
             deadline = Regex("""(^|\s)(avant|d'ici|pour|au plus tard)(\s+le)?\s*$""", RegexOption.IGNORE_CASE),
+            workdays = Regex("""\s(chaque\s+jour|tous\s+les\s+jours)\s+(ouvrés?|ouvres?|de\s+(la\s+)?semaine)(?=\s)""", RegexOption.IGNORE_CASE),
             recurrence = Regex("""\s(chaque|tous les|toutes les)\s+(\d+\s+)?(jours?|semaines?|mois|ans?|années?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?=\s)""", RegexOption.IGNORE_CASE),
             time = Regex("""\s(à\s+)?([01]?\d|2[0-3])(h|:)([0-5]\d)?(?=\s)""", RegexOption.IGNORE_CASE),
             relative = Regex("""\s(aujourd'hui|ce soir|demain|après-demain|apres-demain)(?=\s)""", RegexOption.IGNORE_CASE),
@@ -81,6 +85,7 @@ object QuickAdd {
             months = listOf("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december")
                 .map { if (it == "may") listOf(it) else listOf(it, it.take(3)) },
             deadline = Regex("""(^|\s)(before|by|due|due by|until)(\s+the)?\s*$""", RegexOption.IGNORE_CASE),
+            workdays = Regex("""\s(every|each)\s+(weekdays?|workdays?|(working|business)\s+days?)(?=\s)""", RegexOption.IGNORE_CASE),
             recurrence = Regex("""\s(every|each)\s+(\d+\s+)?(days?|weeks?|months?|years?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?)(?=\s)""", RegexOption.IGNORE_CASE),
             time = Regex("""\s(at\s+)?(?:(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)|([01]?\d|2[0-3]):([0-5]\d))(?=\s)""", RegexOption.IGNORE_CASE),
             relative = Regex("""\s(today|tonight|tomorrow|day after tomorrow)(?=\s)""", RegexOption.IGNORE_CASE),
@@ -129,8 +134,15 @@ object QuickAdd {
             text = text.removeRange(it.range)
         }
 
+        // « tous les jours ouvrés », « every weekday » : du lundi au vendredi.
+        v.workdays.find(text)?.let { m ->
+            rrule = RRule(RRule.Freq.WEEKLY, byDay = WORKDAYS.map { RRule.WeekdayNum(0, it) })
+            date = generateSequence(today) { it.plusDays(1) }.first { it.dayOfWeek in WORKDAYS }
+            text = text.removeRange(m.range)
+        }
+
         // Récurrence : « chaque lundi », « tous les 2 jours » ; « every monday », « every 2 weeks ».
-        v.recurrence.find(text)?.let { m ->
+        if (rrule == null) v.recurrence.find(text)?.let { m ->
             val n = m.groupValues[2].trim().toIntOrNull() ?: 1
             val w = m.groupValues[3].lowercase()
             val day = v.weekdays.entries.firstOrNull { w.startsWith(it.key) }?.value

@@ -246,6 +246,27 @@ class QuickAddTest {
         assertEquals("FREQ=WEEKLY;BYDAY=MO", r.rrule!!.format())
     }
 
+    @Test fun workdays() {
+        for ((lang, texts) in mapOf(
+            app.myown.core.text.QuickAdd.Lang.FR to listOf("Arroser tous les jours ouvrés", "arroser chaque jour ouvré", "Arroser tous les jours de la semaine"),
+            app.myown.core.text.QuickAdd.Lang.EN to listOf("Arroser every weekday", "Arroser each weekday", "arroser every working day"),
+        )) for (text in texts) {
+            val r = app.myown.core.text.QuickAdd.parse(text, today, lang)
+            assertEquals(text, "Arroser", r.title)
+            assertEquals(text, "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", r.rrule!!.format())
+            assertEquals(text, today, r.date)
+        }
+        // Saisie un samedi : la première fois est le lundi.
+        val saturday = LocalDate.of(2026, 12, 19)
+        val r = app.myown.core.text.QuickAdd.parse("Réunion tous les jours ouvrés 9h30", saturday)
+        assertEquals("Réunion", r.title)
+        assertEquals(LocalDate.of(2026, 12, 21), r.date)
+        assertEquals(java.time.LocalTime.of(9, 30), r.time)
+        // « tous les jours » reste quotidien.
+        assertEquals("FREQ=DAILY", app.myown.core.text.QuickAdd.parse("Arroser tous les jours", today).rrule!!.format())
+        assertEquals("FREQ=DAILY", en("Water every day").rrule!!.format())
+    }
+
     @Test fun explicitDates() {
         assertEquals(LocalDate.of(2026, 12, 24), app.myown.core.text.QuickAdd.parse("Cadeaux le 24 décembre", today).date)
         assertEquals(LocalDate.of(2027, 1, 5), app.myown.core.text.QuickAdd.parse("Impôts d'ici 5/1", today).date)
