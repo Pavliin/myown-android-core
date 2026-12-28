@@ -39,13 +39,18 @@ Le catalogue de versions est partagé : une montée de version de Compose, Room,
 Pré-requis : JDK 17, SDK Android (plateforme 36, build-tools 36). `local.properties` contient `sdk.dir=…` (non versionné).
 
 ```bash
-./gradlew :dav:test
+./gradlew :dav:test :android:testDebugUnitTest
 ```
 
-Les tests d'intégration (`IntegrationTest`) tournent contre un vrai Nextcloud quand ces variables sont définies, et sont ignorés sinon :
+Les tests d'intégration (`IntegrationTest` contre Nextcloud, `RadicaleTest` contre Radicale) sont ignorés sans serveur. La CI les lance à chaque modification, sur deux serveurs jetables. Pour faire de même chez soi (Docker et Python nécessaires) :
 
 ```bash
-NC_URL=http://localhost:8080 NC_USER=test-android NC_APP=<mot de passe d'appli> NC_USER2=test-android2 ./gradlew :dav:test
+scripts/ci/nextcloud.sh   # conteneur « myown-nextcloud » sur localhost:8080
+scripts/ci/radicale.sh    # localhost:5232
+NC_URL=http://localhost:8080 NC_USER=test-android NC_APP=ci-test-android-jetable NC_USER2=test-android2 \
+RADICALE_URL=http://localhost:5232 RADICALE_USER=test-android RADICALE_PASSWORD=ci-radicale-jetable \
+  ./gradlew :dav:test
+docker rm -f myown-nextcloud   # une fois fini
 ```
 
 ## Choix

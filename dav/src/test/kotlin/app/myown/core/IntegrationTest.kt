@@ -26,9 +26,16 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.time.LocalDate
 
+/** Sans serveur, le test est ignoré, ou échoue si INTEGRATION_REQUIRED est posé (CI). */
+internal fun requireServer(name: String, present: Boolean) {
+    if (System.getenv("INTEGRATION_REQUIRED") != null) assertTrue("$name absent : serveur de test attendu", present)
+    assumeTrue("$name absent : test d'intégration ignoré", present)
+}
+
 /**
  * Tests contre un vrai Nextcloud. Ignorés sans les variables d'environnement :
  * NC_URL, NC_USER, NC_APP (mot de passe d'application) et NC_USER2 (destinataire des partages).
+ * La CI les fournit et pose INTEGRATION_REQUIRED=1 : un test sans serveur y échoue au lieu d'être ignoré.
  */
 class IntegrationTest {
     private val url = System.getenv("NC_URL")
@@ -37,7 +44,7 @@ class IntegrationTest {
     private val user2 = System.getenv("NC_USER2")
 
     private fun dav(): DavClient {
-        assumeTrue("NC_URL absent : test d'intégration ignoré", url != null && user != null && app != null)
+        requireServer("NC_URL", url != null && user != null && app != null && user2 != null)
         return DavClient(NcAccount(url, user, app), "MyOwn tests")
     }
 
@@ -94,7 +101,7 @@ class IntegrationTest {
         assertTrue(content.contains("lait"))
         assertTrue(files.list(notes).any { it.path == path })
         files.write(path, content + "\n- [ ] pain", etag)
-        if (user2 != null) {
+        user2.let { user2 ->
             val sharees = ocs.searchSharees(user2)
             assertTrue(sharees.any { it.shareWith == user2 })
             val share = ocs.createShare("/$path", ShareType.USER, user2, Permission.EDIT)

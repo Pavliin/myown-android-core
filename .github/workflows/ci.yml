@@ -27,6 +27,33 @@ jobs:
       - name: Tests, Lint et build (android)
         run: ./gradlew :dav:test :android:testDebugUnitTest :android:lintRelease :android:assembleRelease
 
+  # Synchro contre de vrais serveurs jetables. Les comptes et mots de passe n'existent que dans
+  # les conteneurs de ce travail ; INTEGRATION_REQUIRED fait échouer un test qui serait ignoré.
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Démarrer Nextcloud et ses deux comptes de test
+        run: scripts/ci/nextcloud.sh
+      - name: Démarrer Radicale
+        run: scripts/ci/radicale.sh
+      - name: Tests d'intégration
+        env:
+          INTEGRATION_REQUIRED: "1"
+          NC_URL: http://localhost:8080
+          NC_USER: test-android
+          NC_APP: ci-test-android-jetable
+          NC_USER2: test-android2
+          RADICALE_URL: http://localhost:5232
+          RADICALE_USER: test-android
+          RADICALE_PASSWORD: ci-radicale-jetable
+        run: ./gradlew :dav:test --tests '*IntegrationTest' --tests '*RadicaleTest'
+
   apps:
     needs: core
     runs-on: ubuntu-latest
