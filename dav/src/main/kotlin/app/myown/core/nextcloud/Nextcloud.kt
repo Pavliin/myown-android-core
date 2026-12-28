@@ -3,6 +3,7 @@ package app.myown.core.nextcloud
 import app.myown.core.text.msg
 import app.myown.core.dav.DavClient
 import app.myown.core.dav.DavException
+import app.myown.core.dav.retryAfterSeconds
 import app.myown.core.dav.NcAccount
 import app.myown.core.dav.Ns
 import app.myown.core.dav.xmlEscape
@@ -44,7 +45,7 @@ class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, userAg
         val url = normalizeServer(serverUrl).toHttpUrl().newBuilder().addPathSegments("index.php/login/v2").build()
         val req = Request.Builder().url(url).post(FormBody.Builder().build()).header("User-Agent", userAgent).build()
         http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw DavException(r.code, msg("Login Flow indisponible", "Login Flow unavailable"))
+            if (!r.isSuccessful) throw DavException(r.code, msg("Login Flow indisponible", "Login Flow unavailable"), retryAfterSeconds = r.retryAfterSeconds())
             val o = json.parseToJsonElement(r.body!!.string()).jsonObject
             val poll = o["poll"]!!.jsonObject
             Start(o.str("login")!!, poll.str("endpoint")!!, poll.str("token")!!)
@@ -120,7 +121,7 @@ class OcsClient(private val dav: DavClient) {
     private suspend fun call(req: Request.Builder): JsonElement = withContext(Dispatchers.IO) {
         dav.http.newCall(req.header("OCS-APIRequest", "true").header("Accept", "application/json").build()).execute().use { r ->
             val body = r.body?.string().orEmpty()
-            if (!r.isSuccessful) throw DavException(r.code, ocsMessage(body) ?: r.message, body)
+            if (!r.isSuccessful) throw DavException(r.code, ocsMessage(body) ?: r.message, body, r.retryAfterSeconds())
             json.parseToJsonElement(body).jsonObject["ocs"]!!.jsonObject["data"] ?: JsonObject(emptyMap())
         }
     }

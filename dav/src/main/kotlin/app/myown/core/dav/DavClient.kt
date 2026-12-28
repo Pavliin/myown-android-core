@@ -18,8 +18,25 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 
-/** Erreur HTTP d'une requête DAV. 412 = l'objet a changé sur le serveur (ETag), 401 = accès révoqué. */
-class DavException(val code: Int, message: String, val body: String? = null) : IOException("HTTP $code : $message")
+/**
+ * Erreur HTTP d'une requête DAV. 412 = l'objet a changé sur le serveur (ETag), 401 = accès révoqué.
+ * [retryAfterSeconds] : délai demandé par le serveur (Retry-After), surtout avec 429 et 503.
+ */
+class DavException(
+    val code: Int,
+    message: String,
+    val body: String? = null,
+    val retryAfterSeconds: Long? = null,
+) : IOException("HTTP $code : $message")
+
+/** Délai Retry-After en secondes, donné en secondes ou en date HTTP. Null s'il est absent ou illisible. */
+internal fun Response.retryAfterSeconds(nowMillis: Long = System.currentTimeMillis()): Long? {
+    val value = header("Retry-After")?.trim() ?: return null
+    value.toLongOrNull()?.let { return it.takeIf { s -> s >= 0 } }
+    val date = headers.getDate("Retry-After") ?: return null
+    // Arrondi à la seconde supérieure, pour ne pas revenir trop tôt ; date passée = plus d'attente.
+    return ((date.time - nowMillis + 999) / 1000).coerceAtLeast(0)
+}
 
 /** Identifiants Nextcloud : identifiant de connexion + mot de passe d'application. */
 data class NcAccount(val serverUrl: String, val loginName: String, val appPassword: String) {
@@ -130,7 +147,7 @@ class DavClient(val account: NcAccount, userAgent: String, client: OkHttpClient?
     private fun check(r: Response) {
         if (!r.isSuccessful) {
             val body = runCatching { r.body?.string() }.getOrNull()
-            throw DavException(r.code, r.message.ifEmpty { "erreur" }, body)
+            throw DavException(r.code, r.message.ifEmpty { "erreur" }, body, r.retryAfterSeconds())
         }
     }
 
