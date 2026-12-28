@@ -12,6 +12,9 @@ class ICalProperty(
     val params: MutableList<Pair<String, String>> = mutableListOf(),
     var value: String,
 ) {
+    /** Définition VTIMEZONE du TZID de cette propriété, posée à la lecture si le nom est inconnu. */
+    internal var timeZone: VTimeZone? = null
+
     fun param(key: String): String? = params.firstOrNull { it.first.equals(key, true) }?.second
 
     fun setParam(key: String, v: String?) {
@@ -19,7 +22,7 @@ class ICalProperty(
         if (v != null) params += key.uppercase() to v
     }
 
-    fun copy(): ICalProperty = ICalProperty(name, params.toMutableList(), value)
+    fun copy(): ICalProperty = ICalProperty(name, params.toMutableList(), value).also { it.timeZone = timeZone }
 
     override fun toString() = "$name${params.joinToString("") { ";${it.first}=${it.second}" }}:$value"
 }
@@ -159,7 +162,20 @@ object ICalParser {
                 else -> stack.lastOrNull()?.properties?.add(prop)
             }
         }
-        return root ?: throw ParseException(msg("Aucun composant iCalendar", "No iCalendar component"))
+        return root?.also(::attachTimeZones) ?: throw ParseException(msg("Aucun composant iCalendar", "No iCalendar component"))
+    }
+
+    /** Relie aux VTIMEZONE du fichier les dates dont le TZID n'est pas un nom de fuseau connu. */
+    private fun attachTimeZones(root: ICalComponent) {
+        val zones = root.children("VTIMEZONE").mapNotNull { c -> c.value("TZID")?.let { it to c } }
+            .filter { (id, _) -> ICalDate.knownZone(id) == null }
+            .associate { (id, c) -> id.trim('"') to VTimeZone(c) }.filterValues { it.isValid }
+        if (zones.isEmpty()) return
+        fun visit(c: ICalComponent) {
+            for (p in c.properties) p.param("TZID")?.let { p.timeZone = zones[it.trim('"')] }
+            c.components.forEach(::visit)
+        }
+        visit(root)
     }
 
     internal fun unfold(text: String): List<String> {

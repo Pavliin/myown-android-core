@@ -11,12 +11,16 @@ import java.time.format.DateTimeFormatter
 /**
  * Valeur DATE / DATE-TIME d'iCalendar, sous ses trois formes :
  * jour entier (`VALUE=DATE`), heure « flottante » (sans fuseau) et heure rattachée à un fuseau
- * (TZID ou UTC). On garde la forme d'origine pour réécrire comme on a lu.
+ * (TZID ou UTC). On garde la forme d'origine pour réécrire comme on a lu : [Zoned.source] retient
+ * le TZID lu quand ce n'est pas le nom IANA du fuseau (nom Windows, nom propre au fichier).
  */
 sealed class ICalDate : Comparable<ICalDate> {
     data class Day(val date: LocalDate) : ICalDate()
     data class Floating(val dateTime: LocalDateTime) : ICalDate()
-    data class Zoned(val dateTime: ZonedDateTime, val utc: Boolean) : ICalDate()
+    data class Zoned(val dateTime: ZonedDateTime, val utc: Boolean, val source: SourceZone? = null) : ICalDate() {
+        /** TZID à écrire avec cette date. */
+        val tzid: String get() = source?.tzid ?: dateTime.zone.id
+    }
 
     val isAllDay get() = this is Day
 
@@ -44,7 +48,7 @@ sealed class ICalDate : Comparable<ICalDate> {
     fun withLocal(ldt: LocalDateTime): ICalDate = when (this) {
         is Day -> Day(ldt.toLocalDate())
         is Floating -> Floating(ldt)
-        is Zoned -> Zoned(ldt.atZone(dateTime.zone), utc)
+        is Zoned -> Zoned(ldt.atZone(source?.zoneAt(ldt) ?: dateTime.zone), utc, source)
     }
 
     override fun compareTo(other: ICalDate) = toInstant().compareTo(other.toInstant())
@@ -54,7 +58,10 @@ sealed class ICalDate : Comparable<ICalDate> {
         when (this) {
             is Day -> comp.set(name, DAY.format(date), listOf("VALUE" to "DATE"))
             is Floating -> comp.set(name, LOCAL.format(dateTime))
-            is Zoned -> if (utc || dateTime.zone == ZoneOffset.UTC) {
+            is Zoned -> if (source != null) {
+                comp.set(name, LOCAL.format(dateTime.toLocalDateTime()), listOf("TZID" to source.tzid))
+                comp.prop(name)?.timeZone = source.definition
+            } else if (utc || dateTime.zone == ZoneOffset.UTC) {
                 comp.set(name, LOCAL.format(dateTime.withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()) + "Z")
             } else {
                 comp.set(name, LOCAL.format(dateTime.toLocalDateTime()), listOf("TZID" to dateTime.zone.id))
@@ -79,9 +86,12 @@ sealed class ICalDate : Comparable<ICalDate> {
 
         fun zoned(ldt: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()) = Zoned(ldt.atZone(zone), false)
 
-        fun parse(prop: ICalProperty): ICalDate? = parse(prop.value, prop.param("TZID"), prop.param("VALUE"))
+        fun parse(prop: ICalProperty): ICalDate? = parse(prop, prop.value)
 
-        fun parse(value: String, tzid: String? = null, valueType: String? = null): ICalDate? = runCatching {
+        /** Une des valeurs d'une propriété à liste (EXDATE, RDATE), avec les paramètres de [prop]. */
+        fun parse(prop: ICalProperty, value: String): ICalDate? = parse(value, prop.param("TZID"), prop.param("VALUE"), prop.timeZone)
+
+        fun parse(value: String, tzid: String? = null, valueType: String? = null, definition: VTimeZone? = null): ICalDate? = runCatching {
             val v = value.trim()
             if (valueType.equals("DATE", true) || (v.length == 8 && v.all(Char::isDigit))) {
                 return Day(LocalDate.parse(v.take(8), DAY))
@@ -90,25 +100,30 @@ sealed class ICalDate : Comparable<ICalDate> {
             val ldt = LocalDateTime.parse(v.removeSuffix("Z").take(15), LOCAL)
             when {
                 utc -> Zoned(ldt.atZone(ZoneOffset.UTC), true)
-                tzid != null -> Zoned(ldt.atZone(zoneOf(tzid)), false)
+                tzid != null -> {
+                    val source = SourceZone(tzid, definition)
+                    val zone = source.zoneAt(ldt)
+                    Zoned(ldt.atZone(zone), false, source.takeIf { zone.id != tzid })
+                }
                 else -> Floating(ldt)
             }
         }.getOrNull()
 
-        /** TZID → ZoneId. Nextcloud écrit des noms IANA ; on tolère les guillemets et préfixes. */
-        fun zoneOf(tzid: String): ZoneId {
-            val clean = tzid.trim('"').substringAfterLast("/zoneinfo/")
-            return runCatching { ZoneId.of(clean) }.getOrElse {
-                WINDOWS_ZONES[clean]?.let { ZoneId.of(it) } ?: ZoneId.systemDefault()
-            }
-        }
+        /** TZID → ZoneId, ou le fuseau du téléphone si le nom est inconnu. */
+        fun zoneOf(tzid: String): ZoneId = knownZone(tzid) ?: ZoneId.systemDefault()
 
-        private val WINDOWS_ZONES = mapOf(
-            "Romance Standard Time" to "Europe/Paris",
-            "W. Europe Standard Time" to "Europe/Berlin",
-            "GMT Standard Time" to "Europe/London",
-            "UTC" to "UTC",
-        )
+        /**
+         * Fuseau désigné par un TZID : nom IANA (Nextcloud), nom Windows (Outlook), ou nom IANA
+         * précédé d'un préfixe (« /mozilla.org/20050126_1/Europe/Paris »). Null si le nom est inconnu.
+         */
+        fun knownZone(tzid: String): ZoneId? {
+            val clean = tzid.trim().trim('"')
+            fun zone(id: String) = runCatching { ZoneId.of(id) }.getOrNull()
+            zone(clean)?.let { return it }
+            WINDOWS_ZONES[clean]?.let(::zone)?.let { return it }
+            val parts = clean.split('/').filter { it.isNotEmpty() }
+            return (minOf(3, parts.size - 1) downTo 2).firstNotNullOfOrNull { n -> zone(parts.takeLast(n).joinToString("/")) }
+        }
     }
 }
 
