@@ -69,7 +69,8 @@ Chaque tâche s'ouvre, se remplit, puis **Enregistrer**.
    - Toutes les questions sur la violence, la sexualité, le langage, les drogues, les jeux
      d'argent : **Non**
    - « Les utilisateurs peuvent-ils interagir ou échanger du contenu ? » : **Oui pour Notes**
-     (partage de notes entre comptes du serveur), **Non** pour les trois autres
+     (partage de notes entre comptes du serveur) et **pour Agenda** dès la version qui permet d'inviter des
+     participants, **Non** pour les deux autres
    - « Partage la position de l'utilisateur ? » : Non. « Achats numériques ? » : Non.
    - « Navigateur web ou moteur de recherche non restreint ? » : Non
 5. **Public cible et contenu** : tranche d'âge **18 ans et plus** uniquement ; « Peut attirer les

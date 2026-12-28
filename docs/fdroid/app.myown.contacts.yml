@@ -1,0 +1,30 @@
+Categories:
+  - Contact
+License: AGPL-3.0-only
+AuthorName: Pavliin
+SourceCode: https://github.com/Pavliin/myown-contacts
+IssueTracker: https://github.com/Pavliin/myown-contacts/issues
+Changelog: https://github.com/Pavliin/myown-contacts/blob/HEAD/CHANGELOG.md
+
+AutoName: Contacts MyOwn
+
+RepoType: git
+Repo: https://github.com/Pavliin/myown-contacts.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 200
+    commit: a9a74eba48987cf2586fddba8ceac59664e35c9d
+    subdir: app
+    submodules: true
+    gradle:
+      - yes
+    prebuild: sed -i -e 's/jvmToolchain(17)/jvmToolchain(21)/' -e 's/VERSION_17/VERSION_21/'
+      build.gradle.kts ../core/*/build.gradle.kts
+    gradleprops:
+      - myown.unsigned
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.2.0
+CurrentVersionCode: 200

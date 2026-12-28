@@ -9,7 +9,7 @@ Cette politique s'applique aux quatre applis Android MyOwn :
 - **Notes MyOwn** (`app.myown.notes`) ;
 - **Contacts MyOwn** (`app.myown.contacts`).
 
-Dernière mise à jour : 17 décembre 2026.
+Dernière mise à jour : 28 décembre 2026.
 
 ## En bref
 
@@ -21,8 +21,9 @@ Les applis ne collectent **aucune** donnée pour leur développeur. Elles n'ont 
 |---|---|---|
 | Adresse du serveur, identifiant, mot de passe d'application (ou mot de passe) | Se connecter à votre serveur | Gardés sur le téléphone, chiffrés par une clé du Keystore Android. Envoyés uniquement à votre serveur, pour s'y authentifier. |
 | Agendas et événements (Agenda) ; listes et tâches (Tâches, Agenda) | Les afficher, les modifier, les synchroniser | Entre le téléphone et votre serveur. Copie locale dans l'espace privé de l'appli, pour le travail hors ligne. |
-| Notes et leurs partages (Notes) | Les afficher, les modifier, les partager avec des comptes de votre serveur | Entre le téléphone et votre serveur Nextcloud. Copie locale dans l'espace privé de l'appli. |
-| Contacts du compte « MyOwn » (Contacts) | Synchroniser vos carnets d'adresses avec le carnet du téléphone | Entre le carnet d'adresses du téléphone, sous le compte « MyOwn », et votre serveur. |
+| Adresse e-mail de votre compte, adresses des personnes invitées à un événement (Agenda) | Reconnaître vos invitations, y répondre, inviter quelqu'un | La vôtre est lue sur votre serveur et gardée sur le téléphone. Celles des invités sont enregistrées dans l'événement, sur votre serveur : c'est lui qui envoie les invitations. |
+| Notes et leurs partages (Notes) | Les afficher, les modifier, les partager avec des comptes de votre serveur | Entre le téléphone et votre serveur Nextcloud. Copie locale dans l'espace privé de l'appli, images des notes comprises. |
+| Contacts du compte « MyOwn » (Contacts) | Synchroniser vos carnets d'adresses avec le carnet du téléphone | Entre le carnet d'adresses du téléphone, sous le compte « MyOwn », et votre serveur. Copie des fiches dans l'espace privé de l'appli. |
 
 **Contacts MyOwn** ne lit et n'écrit que les contacts de son propre compte « MyOwn ». Les contacts des autres comptes du téléphone (Google, carte SIM, autres applis) ne sont ni lus ni envoyés.
 
@@ -48,7 +49,7 @@ Avec Nextcloud, la connexion se fait dans votre navigateur (Login Flow). L'appli
 | Autorisation | Appli | Pourquoi |
 |---|---|---|
 | Internet, état du réseau | Toutes | Parler à votre serveur ; synchroniser quand le réseau revient |
-| Notifications | Agenda, Tâches, Notes | Rappels ; Notes : modification d'une note suivie |
+| Notifications | Toutes | Rappels (Agenda, Tâches) ; modification d'une note suivie (Notes) ; accès au serveur refusé, à renouveler (Contacts) |
 | Alarmes exactes, démarrage du téléphone | Agenda, Tâches | Faire sonner les rappels à l'heure, les reprogrammer après un redémarrage |
 | Service au premier plan (synchronisation) | Notes | « Suivi en direct » d'une note partagée, lancé par vous, arrêté au bout de 3 heures |
 | Lecture et écriture des contacts, réglages de synchronisation | Contacts | Ranger les contacts de votre serveur dans le carnet du téléphone, sous le compte « MyOwn » |
@@ -69,13 +70,14 @@ Questions et signalements : <https://github.com/Pavliin/myown-android-core/issue
 
 ## Privacy policy (English)
 
-This policy covers the four MyOwn Android apps: MyOwn Agenda (`app.myown.agenda`), MyOwn Tasks (`app.myown.taches`), MyOwn Notes (`app.myown.notes`) and MyOwn Contacts (`app.myown.contacts`). Last updated: 17 December 2026.
+This policy covers the four MyOwn Android apps: MyOwn Agenda (`app.myown.agenda`), MyOwn Tasks (`app.myown.taches`), MyOwn Notes (`app.myown.notes`) and MyOwn Contacts (`app.myown.contacts`). Last updated: 28 December 2026.
 
 - **No data is collected by the developer.** There are no ads, no analytics, no crash reporting and no third-party SDK that would collect data.
 - **Your data only travels between your phone and the server you chose**: your Nextcloud, or another CalDAV/CardDAV server. This covers your calendars, events, tasks, notes, shares and the contacts of the app's own "MyOwn" account. Connections use HTTPS.
+- **Email addresses** (Agenda): your account's address is read from your server, to recognise your invitations, and kept on the phone. Guests' addresses are saved in the event, on your server, which sends the invitations itself.
 - **Credentials** (server address, user name, app password or password) are stored on the phone, encrypted with an Android Keystore key, and sent only to your server to authenticate. With Nextcloud, you sign in through your browser and the app never sees your password.
 - **MyOwn Contacts** only reads and writes the contacts of its own "MyOwn" account. Contacts from other accounts (Google, SIM card, other apps) are never read or sent.
 - **Retention**: the local copy and credentials stay on the phone until you sign out or uninstall the app. They are excluded from Android backups and device transfers. Nothing is deleted on your server.
-- **Permissions**: internet and network state (talk to your server); notifications (reminders, changes to a followed note); exact alarms and boot completed (on-time reminders); data-sync foreground service (Notes "live follow", started by you, stops after 3 hours); contacts and sync settings (Contacts app only).
+- **Permissions**: internet and network state (talk to your server); notifications (reminders, changes to a followed note, server access refused in Contacts); exact alarms and boot completed (on-time reminders); data-sync foreground service (Notes "live follow", started by you, stops after 3 hours); contacts and sync settings (Contacts app only).
 - **No data is sold or shared.** The apps are not directed at children.
 - **Contact**: <https://github.com/Pavliin/myown-android-core/issues>, or the contact address shown on the store listing.
