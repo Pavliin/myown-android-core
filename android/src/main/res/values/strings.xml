@@ -77,4 +77,5 @@
     <string name="core_fmt_day_month_year">EEE, MMM d, yyyy</string>
     <string name="core_fmt_full">EEEE, MMMM d</string>
     <string name="core_fmt_full_year">EEEE, MMMM d, yyyy</string>
+    <string name="core_sign_in_timed_out">Sign-in timed out: start again.</string>
 </resources>

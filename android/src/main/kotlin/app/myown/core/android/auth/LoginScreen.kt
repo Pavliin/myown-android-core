@@ -36,10 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,19 +49,13 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import app.myown.core.dav.DavClient
-import app.myown.core.dav.DavDiscovery
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.myown.core.dav.DavException
-import app.myown.core.dav.NcAccount
-import app.myown.core.nextcloud.LoginFlow
-import app.myown.core.nextcloud.OcsClient
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.UnknownHostException
 import javax.net.ssl.SSLException
@@ -82,86 +76,34 @@ fun LoginScreen(
     otherServers: String? = null,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val signIn = store.signIn
+    val state by signIn.state.collectAsState()
+    val busy = state is SignIn.State.Working
+    val pendingUrl = (state as? SignIn.State.Working)?.url
+    val error = when (val s = state) {
+        is SignIn.State.Failed -> s.message
+        is SignIn.State.Working -> s.problem
+        SignIn.State.Idle -> null
+    }
     var server by rememberSaveable { mutableStateOf(defaultServer) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var pendingUrl by remember { mutableStateOf<String?>(null) }
     var advanced by rememberSaveable { mutableStateOf(false) }
     var login by rememberSaveable { mutableStateOf("") }
     var appPassword by remember { mutableStateOf("") }
-    var job by remember { mutableStateOf<Job?>(null) }
     val clipboard = LocalClipboardManager.current
 
-    suspend fun finish(acc: NcAccount) {
-        val dav = DavClient(acc, userAgent)
-        val nc = try {
-            OcsClient(dav).currentUser()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (otherServers == null) throw e
-            null
-        }
-        if (nc != null) return store.save(acc, nc.displayName, nc.id)
-        // Pas un Nextcloud : le compte est valable si le serveur indique son principal DAV.
-        val order = if (otherServers == "CardDAV") listOf(DavDiscovery.Service.CARDDAV, DavDiscovery.Service.CALDAV)
-        else listOf(DavDiscovery.Service.CALDAV, DavDiscovery.Service.CARDDAV)
-        var last: Exception? = null
-        for (svc in order) {
-            try {
-                val p = DavDiscovery.principal(dav, svc)
-                return store.save(acc, p.displayName ?: acc.loginName, acc.loginName)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: DavException) {
-                if (e.code == 401) throw e
-                last = e
-            } catch (e: Exception) {
-                last = e
-            }
-        }
-        throw last ?: IOException(tr(R.string.core_no_x_service_found_at_this_address, otherServers))
+    LaunchedEffect(Unit) { signIn.resume() }
+    LifecycleStartEffect(signIn) {
+        signIn.foreground.value = true
+        onStopOrDispose { signIn.foreground.value = false }
     }
+    LaunchedEffect(state) { if ((state as? SignIn.State.Failed)?.notNextcloud == true) advanced = true }
 
     fun manual() {
         if (busy || server.isBlank() || login.isBlank() || appPassword.isBlank()) return
-        error = null; busy = true
-        scope.launch {
-            try {
-                finish(NcAccount(LoginFlow.normalizeServer(server), login, appPassword))
-            } catch (e: Exception) {
-                error = describe(e)
-            } finally { busy = false }
-        }
+        signIn.manual(server, login, appPassword, otherServers)
     }
 
-    fun startFlow() {
-        error = null
-        busy = true
-        job = scope.launch {
-            try {
-                val flow = LoginFlow(userAgent = userAgent)
-                val start = flow.start(server)
-                pendingUrl = start.loginUrl
-                openBrowser(context, start.loginUrl)
-                finish(flow.poll(start))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (otherServers != null && pendingUrl == null && e is DavException && e.code in setOf(401, 403, 404, 405)) {
-                    // Pas de Login Flow : ce n'est pas un Nextcloud, on propose l'identifiant et le mot de passe.
-                    advanced = true
-                    error = tr(R.string.core_this_server_is_not_a_nextcloud_sign_in_w)
-                } else {
-                    error = describe(e)
-                }
-            } finally {
-                busy = false
-                pendingUrl = null
-            }
-        }
-    }
+    fun startFlow() = signIn.start(server, otherServers, bringBack = { bringBack(context) }) { openBrowser(context, it) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -215,7 +157,7 @@ fun LoginScreen(
                         Row {
                             TextButton(onClick = { openBrowser(context, url) }) { Text(tr(R.string.core_reopen)) }
                             TextButton(onClick = { clipboard.setText(AnnotatedString(url)) }) { Text(tr(R.string.core_copy_link)) }
-                            TextButton(onClick = { job?.cancel(); busy = false }) { Text(tr(R.string.core_cancel)) }
+                            TextButton(onClick = { signIn.cancel() }) { Text(tr(R.string.core_cancel)) }
                         }
                     }
                 }
@@ -235,7 +177,10 @@ fun LoginScreen(
                 }
                 AnimatedVisibility(advanced) {
                     Column {
-                        OutlinedTextField(login, { login = it.trim() }, label = { Text(tr(R.string.core_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(login, { login = it.trim() }, label = { Text(tr(R.string.core_username)) }, singleLine = true,
+                            // Le clavier ne doit pas mettre de majuscule : « Demo » n'est pas « demo » pour Nextcloud.
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
+                            modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(
                             appPassword, { appPassword = it.trim() },
@@ -263,6 +208,12 @@ fun LoginScreen(
             }
         }
     }
+}
+
+/** Revient à l'écran qui a ouvert le navigateur, ce qui ferme l'onglet posé par-dessus. */
+private fun bringBack(context: Context) {
+    // Android peut le refuser si l'appli n'est plus dans la tâche affichée : la personne revient alors elle-même.
+    runCatching { context.startActivity(Intent(context, context.javaClass).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }
 }
 
 private fun openBrowser(context: Context, url: String) {

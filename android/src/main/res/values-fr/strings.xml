@@ -77,4 +77,5 @@
     <string name="core_fmt_day_month_year">EEE d MMM yyyy</string>
     <string name="core_fmt_full">EEEE d MMMM</string>
     <string name="core_fmt_full_year">EEEE d MMMM yyyy</string>
+    <string name="core_sign_in_timed_out">Connexion expirée : recommencez.</string>
 </resources>
