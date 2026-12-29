@@ -51,23 +51,20 @@ class LoginFlow(private val http: OkHttpClient = DavClient.defaultClient, userAg
         }
     }
 
-    /** Interroge le serveur jusqu'à la fin de la connexion (ou [timeoutMs]). */
-    suspend fun poll(start: Start, timeoutMs: Long = 20 * 60_000L): NcAccount {
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            val res = withContext(Dispatchers.IO) {
-                val req = Request.Builder().url(start.pollEndpoint)
-                    .post(FormBody.Builder().add("token", start.token).build())
-                    .header("User-Agent", userAgent).build()
-                http.newCall(req).execute().use { r -> if (r.code == 200) r.body!!.string() else null }
-            }
-            if (res != null) {
-                val o = json.parseToJsonElement(res)
-                return NcAccount(o.str("server")!!, o.str("loginName")!!, o.str("appPassword")!!)
-            }
-            delay(2000)
+    /**
+     * Demande une fois au serveur si la connexion est finie ; null si elle ne l'est pas encore. Nextcloud
+     * ne donne la réponse qu'une fois : l'appelant la garde aussitôt.
+     */
+    suspend fun poll(start: Start): NcAccount? = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(start.pollEndpoint)
+            .post(FormBody.Builder().add("token", start.token).build())
+            .header("User-Agent", userAgent).build()
+        http.newCall(req).execute().use { r ->
+            if (r.code != 200) return@use null
+            // Une page de portail Wi-Fi répond aussi 200 : ce n'est pas la réponse attendue.
+            val o = runCatching { json.parseToJsonElement(r.body!!.string()) }.getOrNull()
+            NcAccount(o.str("server") ?: return@use null, o.str("loginName") ?: return@use null, o.str("appPassword") ?: return@use null)
         }
-        throw IOException(msg("Connexion expirée", "Sign-in timed out"))
     }
 
     companion object {
