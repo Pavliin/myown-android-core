@@ -1,0 +1,30 @@
+Categories:
+  - Task
+License: AGPL-3.0-only
+AuthorName: Pavliin
+SourceCode: https://github.com/Pavliin/myown-taches
+IssueTracker: https://github.com/Pavliin/myown-taches/issues
+Changelog: https://github.com/Pavliin/myown-taches/blob/HEAD/CHANGELOG.md
+
+AutoName: Tâches MyOwn
+
+RepoType: git
+Repo: https://github.com/Pavliin/myown-taches.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 200
+    commit: 1bc5958d7b07b342114a87fcef3b891e1cbdd495
+    subdir: app
+    submodules: true
+    gradle:
+      - yes
+    prebuild: sed -i -e 's/jvmToolchain(17)/jvmToolchain(21)/' -e 's/VERSION_17/VERSION_21/'
+      build.gradle.kts ../core/*/build.gradle.kts
+    gradleprops:
+      - myown.unsigned
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.2.0
+CurrentVersionCode: 200

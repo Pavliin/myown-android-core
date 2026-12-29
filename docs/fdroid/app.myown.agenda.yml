@@ -1,0 +1,30 @@
+Categories:
+  - Calendar & Agenda
+License: AGPL-3.0-only
+AuthorName: Pavliin
+SourceCode: https://github.com/Pavliin/myown-agenda
+IssueTracker: https://github.com/Pavliin/myown-agenda/issues
+Changelog: https://github.com/Pavliin/myown-agenda/blob/HEAD/CHANGELOG.md
+
+AutoName: Agenda MyOwn
+
+RepoType: git
+Repo: https://github.com/Pavliin/myown-agenda.git
+
+Builds:
+  - versionName: 0.2.0
+    versionCode: 200
+    commit: 02f25b0b85ceca0f9174ec9ad42d5519a2a25a55
+    subdir: app
+    submodules: true
+    gradle:
+      - yes
+    prebuild: sed -i -e 's/jvmToolchain(17)/jvmToolchain(21)/' -e 's/VERSION_17/VERSION_21/'
+      build.gradle.kts ../core/*/build.gradle.kts
+    gradleprops:
+      - myown.unsigned
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.2.0
+CurrentVersionCode: 200
