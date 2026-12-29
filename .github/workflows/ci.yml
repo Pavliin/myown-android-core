@@ -24,8 +24,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tests (dav), Lint et build (android)
-        run: ./gradlew :dav:test :android:lintRelease :android:assembleRelease
+      - name: Tests, Lint et build (android)
+        run: ./gradlew :dav:test :android:testDebugUnitTest :android:lintRelease :android:assembleRelease
 
   apps:
     needs: core

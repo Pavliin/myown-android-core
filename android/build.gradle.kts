@@ -14,6 +14,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+// Tests unitaires en debug seulement : sinon, le Lint release de chaque appli télécharge Robolectric.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
 }
 kotlin { jvmToolchain(17) }
 
@@ -32,4 +39,7 @@ dependencies {
     implementation(libs.androidx.browser)
     api(libs.work.runtime)
     debugApi(libs.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
