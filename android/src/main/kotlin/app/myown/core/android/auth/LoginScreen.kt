@@ -229,6 +229,13 @@ private fun openBrowser(context: Context, url: String) {
     }
 }
 
+/** « 45 s », « 2 min » ou « 1 h », arrondi au-dessus : ces abréviations valent en français et en anglais. */
+private fun shortDelay(seconds: Long): String = when {
+    seconds < 60 -> "$seconds s"
+    seconds <= 59 * 60 -> "${(seconds + 59) / 60} min"
+    else -> "${(seconds - 1) / 3600 + 1} h"
+}
+
 /** Message d'erreur lisible, sans jargon. */
 fun describe(e: Throwable): String = when (e) {
     is UnknownHostException -> tr(R.string.core_server_not_found_check_the_address_and_y)
@@ -237,6 +244,11 @@ fun describe(e: Throwable): String = when (e) {
         401 -> tr(R.string.core_credentials_rejected)
         403 -> tr(R.string.core_access_denied_by_the_server)
         404 -> tr(R.string.core_this_server_does_not_seem_to_be_a_nextcl)
+        429, 503 -> {
+            val wait = e.retryAfterSeconds?.takeIf { it > 0 }
+            if (wait == null) tr(R.string.core_server_busy_try_again_later)
+            else tr(R.string.core_server_busy_try_again_in_x, shortDelay(wait))
+        }
         else -> tr(R.string.core_the_server_returned_an_error_x, e.code)
     }
     is IOException -> tr(R.string.core_network_problem_x, e.message ?: tr(R.string.core_connection_failed))

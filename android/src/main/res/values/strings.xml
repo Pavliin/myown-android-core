@@ -55,6 +55,8 @@
     <string name="core_access_denied_by_the_server">Access denied by the server.</string>
     <string name="core_this_server_does_not_seem_to_be_a_nextcl">This server does not seem to be a Nextcloud.</string>
     <string name="core_the_server_returned_an_error_x">The server returned an error (%1$s).</string>
+    <string name="core_server_busy_try_again_later">The server is temporarily unavailable. Try again later.</string>
+    <string name="core_server_busy_try_again_in_x">The server is temporarily unavailable. Try again in %1$s.</string>
     <string name="core_network_problem_x">Network problem: %1$s</string>
     <string name="core_unexpected_error">Unexpected error</string>
     <string name="core_today">Today</string>
