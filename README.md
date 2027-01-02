@@ -99,6 +99,7 @@ Le journal des étapes, des décisions et des problèmes rencontrés est dans [`
   tout reste entre le téléphone et le serveur choisi.
 - [Publication](docs/publication.md) : clé de signature, réponses de la Play Console (sécurité des
   données, autorisations), test fermé, F-Droid.
+- [Guide des testeurs](docs/guide-testeurs.md) : une page à leur envoyer avec le lien du test.
 
 ## Licence
 
