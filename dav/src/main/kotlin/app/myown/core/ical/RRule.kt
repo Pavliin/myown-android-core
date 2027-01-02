@@ -231,7 +231,7 @@ class Recurrence(val start: ICalDate, val rule: RRule?, val rdates: List<ICalDat
             val start = comp.prop(startProp)?.let(ICalDate::parse) ?: return null
             val rule = comp.value("RRULE")?.let(RRule::parse)
             fun dates(name: String) = comp.props(name).flatMap { p ->
-                p.value.split(',').mapNotNull { ICalDate.parse(it, p.param("TZID"), p.param("VALUE")) }
+                p.value.split(',').mapNotNull { ICalDate.parse(p, it) }
             }
             return Recurrence(start, rule, dates("RDATE"), dates("EXDATE"))
         }
